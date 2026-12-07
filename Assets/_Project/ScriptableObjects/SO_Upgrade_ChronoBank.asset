@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f533f424c5b352c46a0d8aedf90bf0f3, type: 3}
+  m_Name: SO_Upgrade_ChronoBank
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.UpgradeDefinitionSO
+  _upgradeId: chrono_bank_seconds
+  _displayName: Chrono Bank
+  _description: Banks idle seconds to claim on demand.
+  _icon: {fileID: 0}
+  _upgradeType: 6
+  _baseCost: 300
+  _costGrowthExponent: 1.3
+  _baseEffectValue: 30
+  _effectGrowthPerLevel: 0
+  _maxLevel: 5

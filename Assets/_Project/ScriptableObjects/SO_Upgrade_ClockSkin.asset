@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 215c39fdf903f4842a90242e532bf237, type: 3}
+  m_Name: SO_Upgrade_ClockSkin
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.ClockSkinDefinitionSO
+  _upgradeId: clock_skin
+  _displayName: Heritage Dial
+  _description: Rebuild the clock in a richer finish. Raises gold, taps and idle.
+  _icon: {fileID: 0}
+  _upgradeType: 8
+  _baseCost: 5000
+  _costGrowthExponent: 3
+  _baseEffectValue: 0
+  _effectGrowthPerLevel: 0
+  _maxLevel: 5
+  _tiers:
+  - _displayName: Worn Steel
+    _summary: 
+    _faceColor: {r: 0.07058824, g: 0.09019608, b: 0.13333334, a: 1}
+    _frameColor: {r: 1, g: 1, b: 1, a: 1}
+    _tickColor: {r: 0.35686275, g: 0.39215687, b: 0.47843137, a: 1}
+    _handColor: {r: 0.9490196, g: 0.95686275, b: 0.972549, a: 1}
+    _secondHandColor: {r: 1, g: 0.3529412, b: 0.37254903, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 0
+    _clickPowerBonus: 0
+    _autoSecondsBonus: 0
+  - _displayName: Brass Finish
+    _summary: +0.5x gold, +1 s tap
+    _faceColor: {r: 0.101960786, g: 0.078431375, b: 0.03137255, a: 1}
+    _frameColor: {r: 0.8509804, g: 0.69803923, b: 0.41568628, a: 1}
+    _tickColor: {r: 0.7882353, g: 0.6431373, b: 0.36078432, a: 1}
+    _handColor: {r: 0.9529412, g: 0.8901961, b: 0.7529412, a: 1}
+    _secondHandColor: {r: 1, g: 0.47843137, b: 0.27058825, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 0.5
+    _clickPowerBonus: 1
+    _autoSecondsBonus: 0
+  - _displayName: Chrome Finish
+    _summary: +1x gold, +2 s tap
+    _faceColor: {r: 0.0627451, g: 0.078431375, b: 0.09411765, a: 1}
+    _frameColor: {r: 0.84705883, g: 0.8862745, b: 0.9254902, a: 1}
+    _tickColor: {r: 0.68235296, g: 0.73333335, b: 0.79607844, a: 1}
+    _handColor: {r: 1, g: 1, b: 1, a: 1}
+    _secondHandColor: {r: 0.4, g: 0.78431374, b: 1, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 1
+    _clickPowerBonus: 2
+    _autoSecondsBonus: 0
+  - _displayName: Neon Circuit
+    _summary: +2x gold, +5 s tap, +0.5 s/s
+    _faceColor: {r: 0.039215688, g: 0.0627451, b: 0.1254902, a: 1}
+    _frameColor: {r: 0.3529412, g: 0.9490196, b: 1, a: 1}
+    _tickColor: {r: 0.48235294, g: 0.9098039, b: 1, a: 1}
+    _handColor: {r: 0.91764706, g: 1, b: 1, a: 1}
+    _secondHandColor: {r: 1, g: 0.30980393, b: 0.84705883, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 2
+    _clickPowerBonus: 5
+    _autoSecondsBonus: 0.5
+  - _displayName: Solid Aurum
+    _summary: +4x gold, +10 s tap, +2 s/s
+    _faceColor: {r: 0.101960786, g: 0.07058824, b: 0, a: 1}
+    _frameColor: {r: 1, g: 0.84313726, b: 0.36862746, a: 1}
+    _tickColor: {r: 1, g: 0.84313726, b: 0.36862746, a: 1}
+    _handColor: {r: 1, g: 0.9647059, b: 0.8156863, a: 1}
+    _secondHandColor: {r: 1, g: 0.6039216, b: 0.23529412, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 4
+    _clickPowerBonus: 10
+    _autoSecondsBonus: 2
+  - _displayName: Cosmic Dial
+    _summary: +8x gold, +20 s tap, +5 s/s
+    _faceColor: {r: 0.043137256, g: 0.023529412, b: 0.1254902, a: 1}
+    _frameColor: {r: 0.7058824, g: 0.54901963, b: 1, a: 1}
+    _tickColor: {r: 0.7764706, g: 0.65882355, b: 1, a: 1}
+    _handColor: {r: 0.9490196, g: 0.9137255, b: 1, a: 1}
+    _secondHandColor: {r: 0.34901962, g: 0.9411765, b: 0.78431374, a: 1}
+    _decorationSprite: {fileID: 0}
+    _decorationColor: {r: 1, g: 1, b: 1, a: 1}
+    _goldMultiplierBonus: 8
+    _clickPowerBonus: 20
+    _autoSecondsBonus: 5

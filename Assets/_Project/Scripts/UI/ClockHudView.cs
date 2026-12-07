@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using DG.Tweening;
 using StudioClock.Core;
 using TMPro;
@@ -12,8 +11,10 @@ namespace StudioClock.UI
     /// </summary>
     public sealed class ClockHudView : MonoBehaviour
     {
-        private static readonly double[] GoldThresholds = { 1e12, 1e9, 1e6, 1e3 };
-        private static readonly string[] GoldSuffixes = { "T", "B", "M", "K" };
+        // Index 0 of the TMP sprite asset assigned on GoldText and FloatingFeedback.
+        // White wrapper stops the gold text color from tinting the cash sprite.
+        private const string CurrencyIconTag = "<color=#FFFFFF><sprite=0></color>";
+        private const string CashTextColor = "#FFC85C";
 
         [SerializeField] private ClockEconomyManager _economyManager;
         [SerializeField] private TMP_Text _timeText;
@@ -128,7 +129,9 @@ namespace StudioClock.UI
 
             TMP_Text instance = Instantiate(_floatingTextPrefab, _feedbackAnchor);
             RectTransform instanceRect = (RectTransform)instance.transform;
-            instance.text = $"+{_economyManager.ClickPowerSeconds.ToString("0.#", CultureInfo.InvariantCulture)}s";
+            double cashPerClick = _economyManager.LastTapGoldValue;
+            instance.text =
+                $"<color={CashTextColor}>+{NumberFormatter.FormatDecimal(cashPerClick)}</color> {CurrencyIconTag}";
             instanceRect.anchoredPosition = new Vector2(UnityEngine.Random.Range(-60f, 60f), 0f);
             instance.alpha = 1f;
 
@@ -168,21 +171,7 @@ namespace StudioClock.UI
 
         private static string FormatGold(double gold)
         {
-            if (gold < 1000.0)
-            {
-                return ((long)Math.Floor(Math.Max(0.0, gold))).ToString(CultureInfo.InvariantCulture);
-            }
-
-            for (int index = 0; index < GoldThresholds.Length; index++)
-            {
-                if (gold >= GoldThresholds[index])
-                {
-                    double scaled = gold / GoldThresholds[index];
-                    return scaled.ToString("0.#", CultureInfo.InvariantCulture) + GoldSuffixes[index];
-                }
-            }
-
-            return ((long)Math.Floor(gold)).ToString(CultureInfo.InvariantCulture);
+            return $"{CurrencyIconTag} <color={CashTextColor}>{NumberFormatter.FormatCompact(gold)}</color>";
         }
     }
 }
