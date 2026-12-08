@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: chrono_bank_seconds
   _displayName: Chrono Bank
   _description: Banks idle seconds to claim on demand.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 4b39b4e236249014c82a0a841f3d52a8, type: 3}
   _upgradeType: 6
   _baseCost: 300
   _costGrowthExponent: 1.3

@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: upgrade_auto_second
   _displayName: Pendulum Motor
   _description: Automatically advances the clock every second.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 1ee8bed16c8bd424695b22ed5fc22e6b, type: 3}
   _upgradeType: 1
   _baseCost: 100
   _costGrowthExponent: 1.18

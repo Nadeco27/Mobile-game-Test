@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: upgrade_click_power
   _displayName: Reinforced Gear
   _description: Increases seconds gained per tap.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 6e3bcac5e36379242868b479602cbe5b, type: 3}
   _upgradeType: 0
   _baseCost: 25
   _costGrowthExponent: 1.15

@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: clock_skin
   _displayName: Heritage Dial
   _description: Rebuild the clock in a richer finish. Raises gold, taps and idle.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 08efce738540ca946ade4cf51cc9cbea, type: 3}
   _upgradeType: 8
   _baseCost: 5000
   _costGrowthExponent: 3
