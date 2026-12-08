@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9967c1a1a62e2a43b2be249ec520b30, type: 3}
+  m_Name: SO_Dialogue_00_Intro
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Dialogue.DialogueSequenceSO
+  _dialogueId: intro
+  _triggerCash: 0
+  _lines:
+  - _speaker: Elias Vane
+    _text: <link=shake>HEY!</link> What are you doing?
+  - _speaker: Elias Vane
+    _text: That clock still keeps time. Every second it ticks, a little of that time
+      turns into coin.
+  - _speaker: Elias Vane
+    _text: Tap the dial. The gears and the pendulum will do the rest.
+  - _speaker: Elias Vane
+    _text: Wake me when the money starts moving. I have upgrades to sell.

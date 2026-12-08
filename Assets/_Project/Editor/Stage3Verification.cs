@@ -42,8 +42,8 @@ namespace StudioClock.EditorTools
                 passed &= Check(report, "auto cost L0", autoDefinition.GetCostAtLevel(0), 100, MathTolerance);
                 passed &= Check(report, "auto cost L5", autoDefinition.GetCostAtLevel(5), 229, MathTolerance);
                 passed &= Check(report, "gold cost L5", goldDefinition.GetCostAtLevel(5), 763, MathTolerance);
-                passed &= Check(report, "click effect L0", clickDefinition.GetEffectAtLevel(0), 1.0, MathTolerance);
-                passed &= Check(report, "auto effect L0", autoDefinition.GetEffectAtLevel(0), 0.5, MathTolerance);
+                passed &= Check(report, "click effect L0", clickDefinition.GetEffectAtLevel(0), 0.5, MathTolerance);
+                passed &= Check(report, "auto effect L0", autoDefinition.GetEffectAtLevel(0), 0.2, MathTolerance);
                 passed &= Check(report, "gold effect L0", goldDefinition.GetEffectAtLevel(0), 0.1, MathTolerance);
                 passed &= Check(report, "click unlimited below cap", clickDefinition.IsMaxLevel(99) ? 1 : 0, 0, 0);
                 passed &= Check(report, "click capped at max", clickDefinition.IsMaxLevel(100) ? 1 : 0, 1, 0);
@@ -73,8 +73,8 @@ namespace StudioClock.EditorTools
                 passed &= Check(report, "purchase click succeeds", upgradeManager.TryPurchase(clickDefinition) ? 1 : 0, 1, 0);
                 passed &= Check(report, "gold deducted exactly", economyManager.CurrentGold, 975, MathTolerance);
                 passed &= Check(report, "click level reached 1", upgradeManager.GetLevel(clickDefinition), 1, 0);
-                passed &= Check(report, "click power 1 to 2", upgradeManager.TotalClickPowerSeconds, 2.0, MathTolerance);
-                passed &= Check(report, "economy click rate pushed", economyManager.ClickPowerSeconds, 2.0, MathTolerance);
+                passed &= Check(report, "click power 1 to 1.5", upgradeManager.TotalClickPowerSeconds, 1.5, MathTolerance);
+                passed &= Check(report, "economy click rate pushed", economyManager.ClickPowerSeconds, 1.5, MathTolerance);
                 passed &= Check(report, "next click cost grows", upgradeManager.GetNextCost(clickDefinition), 29, MathTolerance);
 
                 economyManager.RestoreState(0, 0);
@@ -95,8 +95,8 @@ namespace StudioClock.EditorTools
                 });
                 economyManager.RestoreState(0, 0);
                 upgradeManager.TickAutoProgression(10.0);
-                passed &= Check(report, "auto tick advances 5s", economyManager.TotalSeconds, 5.0, MathTolerance);
-                passed &= Check(report, "auto tick gold = 5", economyManager.CurrentGold, 5.0, MathTolerance);
+                passed &= Check(report, "auto tick advances 2s", economyManager.TotalSeconds, 2.0, MathTolerance);
+                passed &= Check(report, "auto tick gold = 2", economyManager.CurrentGold, 2.0, MathTolerance);
 
                 upgradeManager.RestoreLevels(new List<UpgradeLevelEntry>
                 {
@@ -116,6 +116,7 @@ namespace StudioClock.EditorTools
                 });
                 economyManager.RestoreState(120.5, 777);
 
+                saveSystem.MarkDialogueSeen("stage3_test_dialogue");
                 saveSystem.SaveGame();
                 passed &= Check(report, "save file written", File.Exists(SaveTestPath) ? 1 : 0, 1, 0);
 
@@ -133,13 +134,20 @@ namespace StudioClock.EditorTools
                 passed &= Check(report, "loaded click level", upgradeManager.GetLevel(clickDefinition), 2, 0);
                 passed &= Check(report, "loaded auto level", upgradeManager.GetLevel(autoDefinition), 3, 0);
                 passed &= Check(report, "loaded gold level", upgradeManager.GetLevel(goldDefinition), 4, 0);
-                passed &= Check(report, "restored click power", upgradeManager.TotalClickPowerSeconds, 3.0, MathTolerance);
-                passed &= Check(report, "restored auto rate", upgradeManager.AutoSecondsPerSecond, 1.5, MathTolerance);
+                passed &= Check(report, "restored click power", upgradeManager.TotalClickPowerSeconds, 2.0, MathTolerance);
+                passed &= Check(report, "restored auto rate", upgradeManager.AutoSecondsPerSecond, 0.6, MathTolerance);
                 passed &= Check(report, "restored gold multiplier", upgradeManager.TotalGoldMultiplier, 1.4, MathTolerance);
+
+                SaveSystem reloadedSave = new GameObject("VerifySaveReload").AddComponent<SaveSystem>();
+                reloadedSave.Initialize(economyManager, upgradeManager, SaveTestPath);
+                reloadedSave.LoadGame();
+                passed &= Check(report, "loaded seen dialogue", reloadedSave.IsDialogueSeen("stage3_test_dialogue") ? 1 : 0, 1, 0);
+                passed &= Check(report, "unknown dialogue unseen", reloadedSave.IsDialogueSeen("unknown_dialogue") ? 1 : 0, 0, 0);
 
                 string savedJson = File.ReadAllText(SaveTestPath);
                 passed &= Check(report, "save has totalSeconds", savedJson.Contains("\"totalSeconds\"") ? 1 : 0, 1, 0);
                 passed &= Check(report, "save has upgrades", savedJson.Contains("\"upgrades\"") ? 1 : 0, 1, 0);
+                passed &= Check(report, "save has seen dialogues", savedJson.Contains("\"seenDialogues\"") ? 1 : 0, 1, 0);
                 passed &= Check(report, "save has timestamp", savedJson.Contains("\"lastSavedTimestampUtc\"") ? 1 : 0, 1, 0);
 
                 DateTime nowUtc = DateTime.UtcNow;

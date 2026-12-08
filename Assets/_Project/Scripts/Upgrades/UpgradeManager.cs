@@ -17,6 +17,8 @@ namespace StudioClock.Upgrades
         private readonly Dictionary<string, int> _levels = new Dictionary<string, int>();
         private readonly UpgradeModifiers _modifiers = new UpgradeModifiers();
 
+        private bool _isProgressionPaused;
+
         public IReadOnlyList<UpgradeDefinitionSO> Definitions => _definitions;
         public double TotalClickPowerSeconds { get; private set; } = 1.0;
         public double AutoSecondsPerSecond { get; private set; }
@@ -85,9 +87,17 @@ namespace StudioClock.Upgrades
             return true;
         }
 
+        /// <summary>
+        /// Dialogue freezes idle progress without touching the passive flag, which tests toggle.
+        /// </summary>
+        public void SetProgressionPaused(bool isPaused)
+        {
+            _isProgressionPaused = isPaused;
+        }
+
         public void TickAutoProgression(double deltaSeconds)
         {
-            if (_economyManager == null || AutoSecondsPerSecond <= 0.0 || deltaSeconds <= 0.0)
+            if (_isProgressionPaused || _economyManager == null || AutoSecondsPerSecond <= 0.0 || deltaSeconds <= 0.0)
             {
                 return;
             }

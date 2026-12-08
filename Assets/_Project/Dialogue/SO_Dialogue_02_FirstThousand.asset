@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9967c1a1a62e2a43b2be249ec520b30, type: 3}
+  m_Name: SO_Dialogue_02_FirstThousand
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Dialogue.DialogueSequenceSO
+  _dialogueId: cash_35k
+  _triggerCash: 35000
+  _lines:
+  - _speaker: Elias Vane
+    _text: One thousand. The gears are humming now.
+  - _speaker: Elias Vane
+    _text: Idle time pays while you rest. Buy the pendulum motor and let it run.

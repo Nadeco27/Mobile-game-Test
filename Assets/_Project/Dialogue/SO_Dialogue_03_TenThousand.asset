@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9967c1a1a62e2a43b2be249ec520b30, type: 3}
+  m_Name: SO_Dialogue_03_TenThousand
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Dialogue.DialogueSequenceSO
+  _dialogueId: cash_250k
+  _triggerCash: 250000
+  _lines:
+  - _speaker: Elias Vane
+    _text: Ten thousand. You learn faster than my last apprentice.
+  - _speaker: Elias Vane
+    _text: Keep an eye on the bank. Banked time is patience made useful.

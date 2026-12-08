@@ -1,0 +1,241 @@
+using System.Collections;
+using System.Collections.Generic;
+using StudioClock.Core;
+using StudioClock.UI;
+using StudioClock.Upgrades;
+using UnityEngine;
+
+namespace StudioClock.Dialogue
+{
+    /// <summary>
+    /// Plays one-shot dialogue sets when gold crosses their threshold.
+    /// Freezes clock progression for the conversation and persists every played set.
+    /// </summary>
+    public sealed class DialogueDirector : MonoBehaviour
+    {
+        [SerializeField] private ClockEconomyManager _economyManager;
+        [SerializeField] private UpgradeManager _upgradeManager;
+        [SerializeField] private SaveSystem _saveSystem;
+        [SerializeField] private DialogueView _dialogueView;
+        [SerializeField] private List<DialogueSequenceSO> _sequences = new List<DialogueSequenceSO>();
+
+        public IReadOnlyList<DialogueSequenceSO> Sequences => _sequences;
+        public bool IsPlaying => _activeSequence != null;
+
+        private DialogueSequenceSO _activeSequence;
+        private int _lineIndex;
+        private bool _isPaused;
+
+        private void OnEnable()
+        {
+            if (_economyManager == null || _dialogueView == null)
+            {
+                Debug.LogError("[DialogueDirector] Economy manager or dialogue view reference is missing.", this);
+                return;
+            }
+
+            _economyManager.OnGoldChanged += HandleGoldChanged;
+            _dialogueView.AdvanceRequested += HandleAdvanceRequested;
+            StartCoroutine(EvaluateAfterLoad());
+        }
+
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+
+            if (_economyManager != null)
+            {
+                _economyManager.OnGoldChanged -= HandleGoldChanged;
+            }
+
+            if (_dialogueView != null)
+            {
+                _dialogueView.AdvanceRequested -= HandleAdvanceRequested;
+            }
+
+            // Never leave the clock frozen if the director is torn down mid-conversation.
+            if (_activeSequence != null)
+            {
+                _activeSequence = null;
+                SetProgressionPaused(false);
+                _dialogueView.Hide();
+            }
+        }
+
+        /// <summary>
+        /// SaveSystem loads in Start, so the first check waits one frame to see restored progress.
+        /// </summary>
+        private IEnumerator EvaluateAfterLoad()
+        {
+            yield return null;
+            Evaluate();
+        }
+
+        private void HandleGoldChanged(double currentGold)
+        {
+            Evaluate();
+        }
+
+        /// <summary>
+        /// Testing hook: ignores the cash threshold and the seen flag.
+        /// </summary>
+        public void PlaySequenceNow(DialogueSequenceSO sequence)
+        {
+            if (sequence == null || _dialogueView == null)
+            {
+                return;
+            }
+
+            if (_activeSequence != null)
+            {
+                _activeSequence = null;
+                _dialogueView.Hide();
+                SetProgressionPaused(false);
+            }
+
+            StartSequence(sequence);
+        }
+
+        /// <summary>
+        /// Testing hook: advances the current line without a pointer click.
+        /// </summary>
+        public void AdvanceActiveDialogue()
+        {
+            HandleAdvanceRequested();
+        }
+
+        /// <summary>
+        /// Testing hook: closes the active set. Unseen sets stay playable.
+        /// </summary>
+        public void StopActiveDialogue()
+        {
+            if (_activeSequence == null)
+            {
+                return;
+            }
+
+            _activeSequence = null;
+            _dialogueView.Hide();
+            SetProgressionPaused(false);
+        }
+
+        private void HandleAdvanceRequested()
+        {
+            if (_activeSequence == null)
+            {
+                return;
+            }
+
+            _lineIndex++;
+            if (_lineIndex < _activeSequence.Lines.Count)
+            {
+                _dialogueView.PlayLine(_activeSequence.Lines[_lineIndex]);
+                return;
+            }
+
+            FinishActiveSequence();
+        }
+
+        private void Evaluate()
+        {
+            if (_activeSequence != null)
+            {
+                return;
+            }
+
+            DialogueSequenceSO next = FindNextUnseenSequence();
+            if (next == null)
+            {
+                return;
+            }
+
+            if (next.Lines.Count == 0)
+            {
+                MarkSeen(next);
+                Evaluate();
+                return;
+            }
+
+            StartSequence(next);
+        }
+
+        /// <summary>
+        /// Lowest unseen threshold the player can already afford wins, so authored order is irrelevant.
+        /// </summary>
+        private DialogueSequenceSO FindNextUnseenSequence()
+        {
+            double currentGold = _economyManager.CurrentGold;
+            DialogueSequenceSO best = null;
+
+            foreach (DialogueSequenceSO sequence in _sequences)
+            {
+                if (sequence == null || sequence.TriggerCash > currentGold || IsSeen(sequence))
+                {
+                    continue;
+                }
+
+                if (best == null || sequence.TriggerCash < best.TriggerCash)
+                {
+                    best = sequence;
+                }
+            }
+
+            return best;
+        }
+
+        private bool IsSeen(DialogueSequenceSO sequence)
+        {
+            return _saveSystem != null && _saveSystem.IsDialogueSeen(sequence.DialogueId);
+        }
+
+        private void StartSequence(DialogueSequenceSO sequence)
+        {
+            _activeSequence = sequence;
+            _lineIndex = 0;
+
+            SetProgressionPaused(true);
+            _dialogueView.Show();
+            _dialogueView.PlayLine(sequence.Lines[0]);
+        }
+
+        private void FinishActiveSequence()
+        {
+            DialogueSequenceSO finished = _activeSequence;
+            _activeSequence = null;
+            _dialogueView.Hide();
+            SetProgressionPaused(false);
+
+            MarkSeen(finished);
+
+            // A save loaded far past several thresholds may owe more than one conversation.
+            Evaluate();
+        }
+
+        private void MarkSeen(DialogueSequenceSO sequence)
+        {
+            if (_saveSystem == null || sequence == null)
+            {
+                return;
+            }
+
+            _saveSystem.MarkDialogueSeen(sequence.DialogueId);
+            _saveSystem.SaveGame();
+        }
+
+        private void SetProgressionPaused(bool isPaused)
+        {
+            if (_isPaused == isPaused)
+            {
+                return;
+            }
+
+            _isPaused = isPaused;
+            _economyManager.SetPassiveProgressionEnabled(!isPaused);
+
+            if (_upgradeManager != null)
+            {
+                _upgradeManager.SetProgressionPaused(isPaused);
+            }
+        }
+    }
+}

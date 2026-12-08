@@ -17,6 +17,7 @@ namespace StudioClock.Core
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
+        public List<string> seenDialogues = new List<string>();
         public string lastSavedTimestampUtc;
     }
 
@@ -33,6 +34,8 @@ namespace StudioClock.Core
         [SerializeField] private float _autoSaveIntervalSeconds = 30f;
         [SerializeField] private float _maxOfflineHours = 8f;
         [SerializeField] private string _saveFilePathOverride;
+
+        private readonly HashSet<string> _seenDialogues = new HashSet<string>();
 
         private float _saveTimer;
         private string _savePath;
@@ -114,6 +117,9 @@ namespace StudioClock.Core
                     return;
                 }
 
+                // Seen ids must land before RestoreState: restoring gold fires the director's
+                // threshold check, which would otherwise replay an already-finished opening.
+                RestoreSeenDialogues(data.seenDialogues);
                 _economyManager.RestoreState(data.totalSeconds, data.currentGold);
                 _upgradeManager.RestoreLevels(data.upgrades);
 
@@ -136,6 +142,57 @@ namespace StudioClock.Core
             }
         }
 
+        public bool IsDialogueSeen(string dialogueId)
+        {
+            return !string.IsNullOrEmpty(dialogueId) && _seenDialogues.Contains(dialogueId);
+        }
+
+        /// <summary>
+        /// Records a played set so it never repeats. The caller decides when to persist.
+        /// </summary>
+        public void MarkDialogueSeen(string dialogueId)
+        {
+            if (!string.IsNullOrEmpty(dialogueId))
+            {
+                _seenDialogues.Add(dialogueId);
+            }
+        }
+
+        /// <summary>
+        /// Testing helper: forget every played set so thresholds can fire again.
+        /// </summary>
+        public void ClearSeenDialogues()
+        {
+            _seenDialogues.Clear();
+        }
+
+        /// <summary>
+        /// Testing helper: removes the save file and forgets dialogue history.
+        /// </summary>
+        public void WipeSave()
+        {
+            try
+            {
+                string path = SavePath;
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                string tempPath = path + ".tmp";
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SaveSystem] Failed to wipe save: {exception.Message}");
+            }
+
+            ClearSeenDialogues();
+        }
+
         public void SaveGame()
         {
             if (_economyManager == null || _upgradeManager == null)
@@ -151,6 +208,7 @@ namespace StudioClock.Core
                     totalSeconds = _economyManager.TotalSeconds,
                     currentGold = _economyManager.CurrentGold,
                     upgrades = _upgradeManager.CaptureLevels(),
+                    seenDialogues = new List<string>(_seenDialogues),
                     lastSavedTimestampUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
                 };
 
@@ -209,6 +267,23 @@ namespace StudioClock.Core
 
             double cappedSeconds = Math.Min(elapsedSeconds, maxOfflineHours * 3600.0);
             return cappedSeconds * autoSecondsPerSecond;
+        }
+
+        private void RestoreSeenDialogues(List<string> seenDialogues)
+        {
+            _seenDialogues.Clear();
+            if (seenDialogues == null)
+            {
+                return;
+            }
+
+            foreach (string dialogueId in seenDialogues)
+            {
+                if (!string.IsNullOrEmpty(dialogueId))
+                {
+                    _seenDialogues.Add(dialogueId);
+                }
+            }
         }
 
         private string ResolveSavePath()
