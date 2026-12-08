@@ -14,7 +14,8 @@ namespace StudioClock.Dev
 {
     /// <summary>
     /// IMGUI developer overlay for testing cash, clock time, upgrade levels and dialogue sets.
-    /// Spawns itself, so no scene wiring is needed; remove the script to drop it from a build.
+    /// Lives under GameManagers; toggle it with F1 or the backquote key, and switch the whole
+    /// panel off with the inspector <c>Enabled</c> flag.
     /// </summary>
     public sealed class GameDebugPanel : MonoBehaviour
     {
@@ -22,6 +23,8 @@ namespace StudioClock.Dev
         private const float MinScale = 1f;
         private const float MaxScale = 3f;
         private const float ButtonHeight = 40f;
+
+        [SerializeField] private bool _enabled = true;
 
         private bool _isOpen;
         private Vector2 _scroll;
@@ -36,24 +39,39 @@ namespace StudioClock.Dev
         private Canvas _canvas;
         private GameObject _inputBlocker;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Bootstrap()
+        private void Awake()
         {
-            if (FindFirstObjectByType<GameDebugPanel>(FindObjectsInactive.Include) != null)
+            if (!_enabled)
             {
-                return;
+                enabled = false;
             }
-
-            GameObject host = new GameObject("[GameDebugPanel]");
-            host.AddComponent<GameDebugPanel>();
-            DontDestroyOnLoad(host);
         }
 
         private void Update()
         {
+            if (!_enabled)
+            {
+                if (_isOpen)
+                {
+                    _isOpen = false;
+                    SetInputBlockerActive(false);
+                }
+
+                return;
+            }
+
 #if ENABLE_INPUT_SYSTEM
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && (keyboard.f1Key.wasPressedThisFrame || keyboard.backquoteKey.wasPressedThisFrame))
+            if (keyboard == null)
+            {
+                return;
+            }
+
+            if (keyboard.f1Key.wasPressedThisFrame || keyboard.backquoteKey.wasPressedThisFrame)
+            {
+                Toggle();
+            }
+            else if (_isOpen && keyboard.escapeKey.wasPressedThisFrame)
             {
                 Toggle();
             }
@@ -62,30 +80,35 @@ namespace StudioClock.Dev
             {
                 Toggle();
             }
+            else if (_isOpen && Input.GetKeyDown(KeyCode.Escape))
+            {
+                Toggle();
+            }
 #endif
+        }
+
+        private void OnDisable()
+        {
+            _isOpen = false;
+
+            if (_inputBlocker != null)
+            {
+                _inputBlocker.SetActive(false);
+            }
         }
 
         private void OnGUI()
         {
+            if (!_isOpen)
+            {
+                return;
+            }
+
             float scale = Mathf.Clamp(Screen.height / BaseScreenHeight, MinScale, MaxScale);
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
             float width = Screen.width / scale;
             float height = Screen.height / scale;
-
-            Color previousColor = GUI.backgroundColor;
-            GUI.backgroundColor = _isOpen ? new Color(0.85f, 0.22f, 0.24f) : new Color(0.18f, 0.6f, 0.92f);
-            if (GUI.Button(new Rect(10f, 10f, 74f, 44f), _isOpen ? "CLOSE" : "DBG"))
-            {
-                Toggle();
-            }
-
-            GUI.backgroundColor = previousColor;
-
-            if (!_isOpen)
-            {
-                return;
-            }
 
             EnsureReferences();
 
