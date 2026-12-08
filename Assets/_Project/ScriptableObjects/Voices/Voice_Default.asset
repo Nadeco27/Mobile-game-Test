@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c2da2a6d7d7d134aaa3c88921573690, type: 3}
+  m_Name: Voice_Default
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.CharacterVoiceProfileSO
+  _characterId: voice_default
+  _characterName: Elias Vane
+  _portrait: {fileID: 0}
+  _basePitchHz: 140
+  _breathiness: 0.15
+  _pitchJitter: 0.03
+  _formantScale: 1
+  _mouthOpenness: 0.95
+  _wobbleRateHz: 0
+  _wobbleDepth: 0
+  _speakingSpeedMultiplier: 1
+  _vowelOverrides: []
+  _inlineSfx: []

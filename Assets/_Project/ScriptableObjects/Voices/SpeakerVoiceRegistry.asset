@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ad6908345bf38744bc50e1942f07703, type: 3}
+  m_Name: SpeakerVoiceRegistry
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.SpeakerVoiceRegistrySO
+  _profiles:
+  - {fileID: 11400000, guid: 69f0324acf6274049a319372b2d5dff5, type: 2}
+  - {fileID: 11400000, guid: 3aabc2376adeaa24b9d53fa0bbb5ce2d, type: 2}
+  - {fileID: 11400000, guid: 827d280e7bfb8c449ab0ceaec195ecfb, type: 2}
+  - {fileID: 11400000, guid: e56e35625a670004b998e699441189e7, type: 2}
+  _defaultIndex: 0

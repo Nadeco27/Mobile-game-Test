@@ -1,5 +1,6 @@
 using System;
 using EasyTextEffects;
+using StudioClock.Audio;
 using StudioClock.Dialogue;
 using TMPro;
 using UnityEngine;
@@ -21,7 +22,9 @@ namespace StudioClock.UI
         [SerializeField] private GameObject _continueIndicator;
         [SerializeField] private float _characterDelaySeconds = 0.03f;
         [SerializeField] private TextEffect _textEffect;
+        [SerializeField] private MumbleDialogueController _voice;
 
+        private ParsedDialogue _parsedLine;
         private int _characterCount;
         private int _visibleCharacters;
         private float _characterTimer;
@@ -55,7 +58,20 @@ namespace StudioClock.UI
             }
 
             _speakerText.text = line.Speaker;
-            _bodyText.text = line.Text ?? string.Empty;
+
+            // The voice track returns the same line with inline SFX tokens removed.
+            string displayText = line.Text ?? string.Empty;
+            if (_voice != null)
+            {
+                _parsedLine = _voice.Prepare(line.Speaker, line.Text);
+                displayText = _parsedLine.DisplayText;
+            }
+            else
+            {
+                _parsedLine = null;
+            }
+
+            _bodyText.text = displayText;
 
             // Parse the whole line once so the reveal can index characters of any length.
             _bodyText.maxVisibleCharacters = int.MaxValue;
@@ -108,9 +124,23 @@ namespace StudioClock.UI
 
             while (_characterTimer <= 0f && _visibleCharacters < _characterCount)
             {
-                char character = _bodyText.textInfo.characterInfo[_visibleCharacters].character;
+                float delay;
+
+                // Voice lines carry their own per-character timing, so audio and reveal stay in lockstep.
+                if (_parsedLine != null && _visibleCharacters < _parsedLine.Steps.Count && _voice != null)
+                {
+                    ProsodyStep step = _parsedLine.Steps[_visibleCharacters];
+                    _voice.SpeakStep(step);
+                    delay = step.DelaySeconds;
+                }
+                else
+                {
+                    char character = _bodyText.textInfo.characterInfo[_visibleCharacters].character;
+                    delay = GetCharacterDelay(character);
+                }
+
                 _visibleCharacters++;
-                _characterTimer += GetCharacterDelay(character);
+                _characterTimer += delay;
             }
 
             _bodyText.maxVisibleCharacters = _visibleCharacters;
@@ -127,6 +157,7 @@ namespace StudioClock.UI
             _visibleCharacters = _characterCount;
             _bodyText.maxVisibleCharacters = _characterCount;
             _isTyping = false;
+            _voice?.StopVoice();
             SetContinueVisible(true);
         }
 
@@ -135,6 +166,8 @@ namespace StudioClock.UI
             _isTyping = false;
             _visibleCharacters = 0;
             _characterCount = 0;
+            _parsedLine = null;
+            _voice?.StopVoice();
 
             if (_bodyText != null)
             {
