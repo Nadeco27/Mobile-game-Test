@@ -28,6 +28,8 @@ namespace StudioClock.UI
         private UpgradeManager _upgradeManager;
         private UpgradeDefinitionSO _definition;
         private bool _isSubscribed;
+        private Vector3 _buttonBaseScale;
+        private bool _hasButtonBaseScale;
 
         public void Initialize(
             UpgradeManager upgradeManager,
@@ -135,7 +137,16 @@ namespace StudioClock.UI
             if (_purchaseButton != null)
             {
                 Transform buttonTransform = _purchaseButton.transform;
+
+                if (!_hasButtonBaseScale)
+                {
+                    _buttonBaseScale = buttonTransform.localScale;
+                    _hasButtonBaseScale = true;
+                }
+
                 buttonTransform.DOKill();
+                // Reset first: killing mid-punch would otherwise leave the button enlarged.
+                buttonTransform.localScale = _buttonBaseScale;
                 buttonTransform.DOPunchScale(new Vector3(0.06f, 0.06f, 0f), 0.18f, 6, 0.5f);
             }
         }

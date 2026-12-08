@@ -17,18 +17,35 @@ namespace StudioClock.Clock
         [SerializeField] private int _punchVibrato = 8;
         [SerializeField] private float _punchElasticity = 0.5f;
 
+        private Vector3 _baseScale = Vector3.one;
+        private Transform _capturedTarget;
+
         private void Awake()
         {
             if (_punchTarget == null)
             {
                 _punchTarget = transform;
             }
+
+            CacheBaseScale();
         }
 
         public void Initialize(ClockEconomyManager economyManager, Transform punchTarget)
         {
             _economyManager = economyManager;
             _punchTarget = punchTarget;
+            CacheBaseScale();
+        }
+
+        private void CacheBaseScale()
+        {
+            if (_punchTarget == null)
+            {
+                return;
+            }
+
+            _baseScale = _punchTarget.localScale;
+            _capturedTarget = _punchTarget;
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -41,8 +58,19 @@ namespace StudioClock.Clock
 
             _economyManager.RegisterClockClick();
 
-            // Killing first keeps spam clicks from stacking punch offsets or drifting the scale.
+            if (_punchTarget == null)
+            {
+                return;
+            }
+
+            // A DOKill mid-punch leaves the target enlarged; reset to the authored scale first.
+            if (_capturedTarget != _punchTarget)
+            {
+                CacheBaseScale();
+            }
+
             _punchTarget.DOKill();
+            _punchTarget.localScale = _baseScale;
             _punchTarget.DOPunchScale(_punchScale, _punchDuration, _punchVibrato, _punchElasticity);
         }
     }

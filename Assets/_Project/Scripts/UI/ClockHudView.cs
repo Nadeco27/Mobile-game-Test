@@ -30,6 +30,8 @@ namespace StudioClock.UI
         private long _displayedWholeSeconds = -1;
         private double _displayedGold = -1.0;
         private int _activeFloatingInstances;
+        private Vector3 _timeBaseScale;
+        private bool _hasTimeBaseScale;
 
         private void OnEnable()
         {
@@ -71,6 +73,8 @@ namespace StudioClock.UI
             _goldText = goldText;
             _feedbackAnchor = feedbackAnchor;
             _floatingTextPrefab = floatingTextPrefab;
+            // A new text widget may carry a different authored scale.
+            _hasTimeBaseScale = false;
         }
 
         private void HandleTimeChanged(double totalSeconds)
@@ -115,7 +119,17 @@ namespace StudioClock.UI
             }
 
             Transform target = _timeText.transform;
+
+            if (!_hasTimeBaseScale)
+            {
+                _timeBaseScale = target.localScale;
+                _hasTimeBaseScale = true;
+            }
+
             target.DOKill();
+            // Punch is relative to the scale it starts from. A kill mid-punch leaves the text
+            // enlarged, so snap back to the captured scale before every punch or clicks stack.
+            target.localScale = _timeBaseScale;
             target.DOPunchScale(new Vector3(0.12f, 0.12f, 0f), 0.2f, 6, 0.4f);
         }
 

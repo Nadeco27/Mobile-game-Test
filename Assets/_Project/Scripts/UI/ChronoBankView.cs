@@ -16,6 +16,9 @@ namespace StudioClock.UI
         [SerializeField] private Button _claimButton;
         [SerializeField] private TMP_Text _amountText;
 
+        private Vector3 _buttonBaseScale;
+        private bool _hasButtonBaseScale;
+
         private void OnEnable()
         {
             if (_economyManager == null)
@@ -61,7 +64,16 @@ namespace StudioClock.UI
             if (_claimButton != null)
             {
                 Transform buttonTransform = _claimButton.transform;
+
+                if (!_hasButtonBaseScale)
+                {
+                    _buttonBaseScale = buttonTransform.localScale;
+                    _hasButtonBaseScale = true;
+                }
+
                 buttonTransform.DOKill();
+                // Reset first: killing mid-punch would otherwise leave the button enlarged.
+                buttonTransform.localScale = _buttonBaseScale;
                 buttonTransform.DOPunchScale(new Vector3(0.08f, 0.08f, 0f), 0.2f, 6, 0.5f);
             }
         }
