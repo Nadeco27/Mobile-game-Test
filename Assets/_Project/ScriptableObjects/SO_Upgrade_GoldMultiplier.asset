@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: upgrade_gold_multiplier
   _displayName: Golden Hands
   _description: Multiplies gold earned per second.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: fddd1286d8c6918449db95b405144cb0, type: 3}
   _upgradeType: 2
   _baseCost: 250
   _costGrowthExponent: 1.25

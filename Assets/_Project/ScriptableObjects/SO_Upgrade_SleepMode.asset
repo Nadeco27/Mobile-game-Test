@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: offline_cap_hours
   _displayName: Sleep Mode
   _description: Raises the offline earning cap.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: e1e1f0bbc375e2d4e9e4644812670f3a, type: 3}
   _upgradeType: 7
   _baseCost: 600
   _costGrowthExponent: 1.5

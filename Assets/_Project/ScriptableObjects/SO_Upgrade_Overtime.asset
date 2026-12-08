@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: overtime_bonus
   _displayName: Overtime
   _description: Keep tapping to raise tap cash up to 3x.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: d4c2ec9fb7f6b174cba324d33aab20a9, type: 3}
   _upgradeType: 5
   _baseCost: 350
   _costGrowthExponent: 1.32

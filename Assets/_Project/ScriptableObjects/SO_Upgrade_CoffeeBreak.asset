@@ -15,7 +15,7 @@ MonoBehaviour:
   _upgradeId: click_crit_chance
   _displayName: Coffee Break
   _description: Critical taps pay ten times the time.
-  _icon: {fileID: 0}
+  _icon: {fileID: 21300000, guid: 154fc8c3b025d43489d7436fdb50803e, type: 3}
   _upgradeType: 3
   _baseCost: 500
   _costGrowthExponent: 1.35
