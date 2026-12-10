@@ -14,12 +14,21 @@ namespace StudioClock.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 3;
+        public int version = 4;
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
         public List<string> seenDialogues = new List<string>();
         public string lastSavedTimestampUtc;
+
+        /// <summary>Offline game time waiting for the idle reward panel. Zero once claimed.</summary>
+        public double pendingIdleSeconds;
+
+        /// <summary>Cash already priced for the pending idle seconds, so a reload cannot reprice it.</summary>
+        public double pendingIdleGold;
+
+        /// <summary>Wall-clock window behind the pending reward, kept for the "away for" line.</summary>
+        public double pendingAwaySeconds;
 
         /// <summary>First launch date, ISO yyyy-MM-dd. Empty on saves made before the calendar existed.</summary>
         public string startDateLocal;
@@ -32,12 +41,16 @@ namespace StudioClock.Core
     }
 
     /// <summary>
-    /// Persists economy and upgrade progress, then grants capped offline idle progress on launch.
+    /// Persists economy and upgrade progress. Capped offline idle progress is priced on launch and
+    /// parked as a pending reward; only the idle reward panel may claim it.
     /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
-        private const int CurrentVersion = 3;
+        private const int CurrentVersion = 4;
         private const string DefaultFileName = "clockidle_save.json";
+
+        // A reward shorter than this stays parked instead of flashing a 00:00 panel.
+        private const double MinimumVisibleIdleSeconds = 1.0;
 
         [SerializeField] private ClockEconomyManager _economyManager;
         [SerializeField] private UpgradeManager _upgradeManager;
@@ -52,7 +65,22 @@ namespace StudioClock.Core
         private float _saveTimer;
         private string _savePath;
 
+        private double _pendingIdleSeconds;
+        private double _pendingIdleGold;
+        private double _pendingAwaySeconds;
+
         public string SavePath => string.IsNullOrEmpty(_savePath) ? ResolveSavePath() : _savePath;
+
+        public bool HasPendingIdleReward => _pendingIdleSeconds >= MinimumVisibleIdleSeconds;
+        public double PendingIdleSeconds => _pendingIdleSeconds;
+        public double PendingIdleGold => _pendingIdleGold;
+        public double PendingAwaySeconds => _pendingAwaySeconds;
+
+        /// <summary>Raised after a load attempt settles, so UI can react to a freshly computed reward.</summary>
+        public event Action OnLoadCompleted;
+
+        /// <summary>Raised when a reward is parked or claimed.</summary>
+        public event Action OnPendingIdleRewardChanged;
 
         private void Awake()
         {
@@ -116,6 +144,7 @@ namespace StudioClock.Core
             if (!File.Exists(path))
             {
                 Debug.Log("[SaveSystem] No save file yet, starting fresh.");
+                OnLoadCompleted?.Invoke();
                 return;
             }
 
@@ -126,6 +155,7 @@ namespace StudioClock.Core
                 if (data == null)
                 {
                     Debug.LogWarning("[SaveSystem] Save file is empty or unreadable; ignoring it.");
+                    OnLoadCompleted?.Invoke();
                     return;
                 }
 
@@ -135,36 +165,66 @@ namespace StudioClock.Core
                 RestoreCalendar(data.startDateLocal);
                 _economyManager.RestoreState(data.totalSeconds, data.currentGold);
                 _upgradeManager.RestoreLevels(data.upgrades);
+                RestorePendingReward(
+                    data.pendingIdleSeconds,
+                    data.pendingIdleGold,
+                    data.pendingAwaySeconds);
 
                 double offlineCapHours = CalculateOfflineCapHours(
                     _maxOfflineHours,
                     _upgradeManager.OfflineCapHoursBonus,
                     _economyManager.EventModifiers);
-                double offlineSeconds = CalculateOfflineIdleSeconds(
+                double awaySeconds = CalculateOfflineAwaySeconds(
                     data.lastSavedTimestampUtc,
                     DateTime.UtcNow,
-                    _upgradeManager.AutoSecondsPerSecond,
                     offlineCapHours);
+                double offlineSeconds = awaySeconds * _upgradeManager.AutoSecondsPerSecond;
 
                 if (offlineSeconds > 0.0)
                 {
-                    _economyManager.AdvanceTime(offlineSeconds);
+                    ParkPendingIdleReward(offlineSeconds, awaySeconds);
                 }
 
                 // The jump is loaded time, not live speed; keep the forecast tier honest.
                 _gameCalendar?.ResetSpeedSampling();
 
-                // Restore the schedule only after the offline grant: event modifiers must never
-                // amplify time that was already paid out. Rolls then replay on the reached day.
+                // Restore the schedule only after the reward is priced: event modifiers must never
+                // amplify time that was already earned. Rolls then replay on the reached day.
                 _calendarScheduler?.RestoreState(data.scheduledEvents, data.lastEventRollTimestampUtc);
                 _calendarScheduler?.CatchUpOffline(DateTime.UtcNow);
 
-                Debug.Log($"[SaveSystem] Loaded save. Offline idle seconds granted: {offlineSeconds:0.##}.");
+                Debug.Log(
+                    $"[SaveSystem] Loaded save. Pending idle: {_pendingIdleSeconds:0.##}s " +
+                    $"({_pendingIdleGold:0.##} cash), away {_pendingAwaySeconds:0.##}s.");
             }
             catch (Exception exception)
             {
                 Debug.LogWarning($"[SaveSystem] Failed to load save: {exception.Message}");
             }
+
+            OnLoadCompleted?.Invoke();
+        }
+
+        /// <summary>
+        /// Credits the parked reward exactly once. Saves immediately so a crash cannot replay it.
+        /// </summary>
+        public bool ClaimPendingIdleReward()
+        {
+            if (_economyManager == null || !HasPendingIdleReward)
+            {
+                return false;
+            }
+
+            double seconds = _pendingIdleSeconds;
+            double gold = _pendingIdleGold;
+            _pendingIdleSeconds = 0.0;
+            _pendingIdleGold = 0.0;
+            _pendingAwaySeconds = 0.0;
+
+            _economyManager.ApplyIdleReward(seconds, gold);
+            SaveGame();
+            OnPendingIdleRewardChanged?.Invoke();
+            return true;
         }
 
         public bool IsDialogueSeen(string dialogueId)
@@ -216,6 +276,10 @@ namespace StudioClock.Core
             }
 
             ClearSeenDialogues();
+            _pendingIdleSeconds = 0.0;
+            _pendingIdleGold = 0.0;
+            _pendingAwaySeconds = 0.0;
+            OnPendingIdleRewardChanged?.Invoke();
 
             // A wiped save is a fresh game, so the calendar anchors to today again.
             _gameCalendar?.SetStartDate(DateTime.Now.Date);
@@ -239,6 +303,9 @@ namespace StudioClock.Core
                     upgrades = _upgradeManager.CaptureLevels(),
                     seenDialogues = new List<string>(_seenDialogues),
                     lastSavedTimestampUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                    pendingIdleSeconds = _pendingIdleSeconds,
+                    pendingIdleGold = _pendingIdleGold,
+                    pendingAwaySeconds = _pendingAwaySeconds,
                     startDateLocal = _gameCalendar != null ? _gameCalendar.StartDateIso : string.Empty,
                     scheduledEvents = _calendarScheduler != null
                         ? _calendarScheduler.CaptureSchedule()
@@ -289,12 +356,31 @@ namespace StudioClock.Core
         /// <summary>
         /// Capped offline idle seconds. Negative or malformed timestamps yield zero (clock-tamper guard).
         /// </summary>
-        public static double CalculateOfflineIdleSeconds(            string lastSavedTimestampUtc,
+        public static double CalculateOfflineIdleSeconds(
+            string lastSavedTimestampUtc,
             DateTime nowUtc,
             double autoSecondsPerSecond,
             double maxOfflineHours)
         {
-            if (autoSecondsPerSecond <= 0.0 || maxOfflineHours <= 0.0 || string.IsNullOrEmpty(lastSavedTimestampUtc))
+            if (autoSecondsPerSecond <= 0.0)
+            {
+                return 0.0;
+            }
+
+            return CalculateOfflineAwaySeconds(lastSavedTimestampUtc, nowUtc, maxOfflineHours)
+                * autoSecondsPerSecond;
+        }
+
+        /// <summary>
+        /// Capped wall-clock window since the last save. Separate from the idle rate so the panel
+        /// can say how long the player was away even when the cap shortened the paid window.
+        /// </summary>
+        public static double CalculateOfflineAwaySeconds(
+            string lastSavedTimestampUtc,
+            DateTime nowUtc,
+            double maxOfflineHours)
+        {
+            if (maxOfflineHours <= 0.0 || string.IsNullOrEmpty(lastSavedTimestampUtc))
             {
                 return 0.0;
             }
@@ -314,8 +400,37 @@ namespace StudioClock.Core
                 return 0.0;
             }
 
-            double cappedSeconds = Math.Min(elapsedSeconds, maxOfflineHours * 3600.0);
-            return cappedSeconds * autoSecondsPerSecond;
+            return Math.Min(elapsedSeconds, maxOfflineHours * 3600.0);
+        }
+
+        private void RestorePendingReward(double seconds, double gold, double awaySeconds)
+        {
+            _pendingIdleSeconds = Math.Max(0.0, seconds);
+            _pendingIdleGold = Math.Max(0.0, gold);
+            _pendingAwaySeconds = Math.Max(0.0, awaySeconds);
+            OnPendingIdleRewardChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Adds a fresh offline window to whatever is still unclaimed. Gold is priced against the
+        /// total including pending seconds so reloading cannot award the same whole seconds twice.
+        /// </summary>
+        private void ParkPendingIdleReward(double idleSeconds, double awaySeconds)
+        {
+            if (idleSeconds <= 0.0)
+            {
+                return;
+            }
+
+            double startWhole = Math.Floor(_economyManager.TotalSeconds + _pendingIdleSeconds);
+            double endWhole = Math.Floor(
+                _economyManager.TotalSeconds + _pendingIdleSeconds + idleSeconds);
+            double wholeSeconds = Math.Max(0.0, endWhole - startWhole);
+
+            _pendingIdleSeconds += idleSeconds;
+            _pendingIdleGold += wholeSeconds * _economyManager.IdleGoldPerSecond;
+            _pendingAwaySeconds += Math.Max(0.0, awaySeconds);
+            OnPendingIdleRewardChanged?.Invoke();
         }
 
         private void RestoreSeenDialogues(List<string> seenDialogues)

@@ -277,9 +277,14 @@ namespace StudioClock.EditorTools
                 throw new InvalidOperationException("UIRoot/CalendarOverlay is missing.");
             }
 
-            if (overlay.GetSiblingIndex() != overlay.parent.childCount - 1)
+            for (int index = overlay.GetSiblingIndex() + 1; index < overlay.parent.childCount; index++)
             {
-                throw new InvalidOperationException("CalendarOverlay must be the last UIRoot child to draw on top.");
+                Transform above = overlay.parent.GetChild(index);
+                if (above.name != "IdleRewardOverlay")
+                {
+                    throw new InvalidOperationException(
+                        $"CalendarOverlay is covered by unexpected UIRoot child '{above.name}'.");
+                }
             }
 
             CanvasGroup canvasGroup = overlay.GetComponent<CanvasGroup>();
@@ -294,7 +299,7 @@ namespace StudioClock.EditorTools
                 throw new InvalidOperationException("CalendarOverlay must block clicks with a raycast image.");
             }
 
-            Debug.Log("[Calendar] Overlay scene wiring verified (launcher, last-sibling overlay, closed state).");
+            Debug.Log("[Calendar] Overlay scene wiring verified (launcher, idle-reward layered above, closed state).");
         }
 
         private static void ExpectReference(SerializedObject serialized, string name)

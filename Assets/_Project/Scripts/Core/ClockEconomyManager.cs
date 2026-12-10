@@ -56,6 +56,13 @@ namespace StudioClock.Core
             (_goldMultiplier + _eventModifiers.goldFlat) * _eventModifiers.GoldMultiplier);
 
         public double GoldPerSecond => _goldPerSecond;
+
+        /// <summary>
+        /// Upgrade-only cash rate. Offline rewards are priced without calendar modifiers so a
+        /// pending reward cannot grow while the panel sits open.
+        /// </summary>
+        public double IdleGoldPerSecond => _goldPerSecond * Math.Max(0.0, _goldMultiplier);
+
         public bool IsPassiveProgressionEnabled => _isPassiveProgressionEnabled;
 
         /// <summary>Upgrade crit chance with the active event's crit modifier applied.</summary>
@@ -141,6 +148,27 @@ namespace StudioClock.Core
         public void SetPassiveProgressionEnabled(bool isEnabled)
         {
             _isPassiveProgressionEnabled = isEnabled;
+        }
+
+        /// <summary>
+        /// Credits an already-priced reward (offline idle). Time and gold land together so the
+        /// pending panel can never show one value and pay another.
+        /// </summary>
+        public void ApplyIdleReward(double seconds, double gold)
+        {
+            double safeSeconds = Math.Max(0.0, seconds);
+            double safeGold = Math.Max(0.0, gold);
+            if (safeSeconds <= 0.0 && safeGold <= 0.0)
+            {
+                return;
+            }
+
+            _totalSeconds += safeSeconds;
+            _currentGold += safeGold;
+            // The reward is already paid; only future whole-second crossings may award again.
+            _rewardedWholeSeconds = (long)Math.Floor(_totalSeconds);
+            OnTimeChanged?.Invoke(_totalSeconds);
+            OnGoldChanged?.Invoke(_currentGold);
         }
 
         /// <summary>
