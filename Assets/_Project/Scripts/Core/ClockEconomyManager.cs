@@ -39,25 +39,55 @@ namespace StudioClock.Core
         private double _overtimeElapsed;
         private double _timeSinceTap = double.MaxValue;
         private double _lastTapGoldValue;
+        private bool _lastTapWasCritical;
+        private EconomyEventModifiers _eventModifiers;
 
         public double TotalSeconds => _totalSeconds;
         public double CurrentGold => _currentGold;
-        public double ClickPowerSeconds => _clickPowerSeconds;
-        public double GoldMultiplier => _goldMultiplier;
+
+        /// <summary>Upgrade click power with the active event's click modifier applied.</summary>
+        public double ClickPowerSeconds => Math.Max(
+            0.0,
+            (_clickPowerSeconds + _eventModifiers.clickFlat) * _eventModifiers.ClickMultiplier);
+
+        /// <summary>Upgrade gold multiplier with the active event's gold modifier applied.</summary>
+        public double GoldMultiplier => Math.Max(
+            0.0,
+            (_goldMultiplier + _eventModifiers.goldFlat) * _eventModifiers.GoldMultiplier);
+
         public double GoldPerSecond => _goldPerSecond;
         public bool IsPassiveProgressionEnabled => _isPassiveProgressionEnabled;
 
+        /// <summary>Upgrade crit chance with the active event's crit modifier applied.</summary>
+        public double CritChancePercent => Math.Clamp(
+            (_critChancePercent + _eventModifiers.critFlat) * _eventModifiers.CritMultiplier,
+            0.0,
+            100.0);
+
         public double ChronoBankSeconds => _chronoBankSeconds;
-        public double ChronoBankCapacitySeconds => _chronoBankCapacitySeconds;
-        public bool IsChronoBankReady => _chronoBankCapacitySeconds > 0.0 && _chronoBankSeconds >= MinChronoClaimSeconds;
+
+        /// <summary>Upgrade capacity with the active event's chrono modifier applied.</summary>
+        public double ChronoBankCapacitySeconds => Math.Max(
+            0.0,
+            (_chronoBankCapacitySeconds + _eventModifiers.chronoFlatSeconds) * _eventModifiers.ChronoMultiplier);
+
+        public bool IsChronoBankReady => ChronoBankCapacitySeconds > 0.0 && _chronoBankSeconds >= MinChronoClaimSeconds;
         public double OvertimeMultiplier => _overtimeMultiplier;
         public double LastTapGoldValue => _lastTapGoldValue;
+        public bool LastTapWasCritical => _lastTapWasCritical;
+
+        public EconomyEventModifiers EventModifiers => _eventModifiers;
+        public double EventIdleRateMultiplier => _eventModifiers.IdleMultiplier;
+        public double EventIdleFlatSecondsPerSecond => _eventModifiers.idleFlat;
+        public double EventOfflineCapHoursMultiplier => _eventModifiers.OfflineMultiplier;
+        public double EventOfflineCapHoursFlat => _eventModifiers.offlineFlatHours;
 
         public event Action<double> OnTimeChanged;
         public event Action<double> OnGoldChanged;
         public event Action OnClockClicked;
         public event Action<double> OnOvertimeChanged;
         public event Action<double> OnChronoBankChanged;
+        public event Action<EconomyEventModifiers> OnEventModifiersChanged;
 
         private void Update()
         {
@@ -85,8 +115,9 @@ namespace StudioClock.Core
                 SetOvertimeMultiplier(1.0 + _overtimeMaxBonus * Math.Min(1.0, _overtimeElapsed / OvertimeRampSeconds));
             }
 
-            double seconds = _clickPowerSeconds;
-            if (RollChance(_critChancePercent))
+            double seconds = ClickPowerSeconds;
+            _lastTapWasCritical = RollChance(CritChancePercent);
+            if (_lastTapWasCritical)
             {
                 seconds *= CritMultiplier;
             }
@@ -97,7 +128,7 @@ namespace StudioClock.Core
                 tapCashMultiplier *= LuckyMultiplier;
             }
 
-            _lastTapGoldValue = seconds * _goldMultiplier * tapCashMultiplier * _goldPerSecond;
+            _lastTapGoldValue = seconds * GoldMultiplier * tapCashMultiplier * _goldPerSecond;
             AdvanceTime(seconds, tapCashMultiplier);
             OnClockClicked?.Invoke();
         }
@@ -110,6 +141,29 @@ namespace StudioClock.Core
         public void SetPassiveProgressionEnabled(bool isEnabled)
         {
             _isPassiveProgressionEnabled = isEnabled;
+        }
+
+        /// <summary>
+        /// Replaces the active-event layer. Base rates stay untouched so removing the event
+        /// restores the upgrade-only values exactly.
+        /// </summary>
+        public void SetEventModifiers(EconomyEventModifiers modifiers)
+        {
+            double previousCapacity = ChronoBankCapacitySeconds;
+            _eventModifiers = modifiers;
+            double capacity = ChronoBankCapacitySeconds;
+            bool clamped = _chronoBankSeconds > capacity;
+            if (clamped)
+            {
+                _chronoBankSeconds = capacity;
+            }
+
+            OnEventModifiersChanged?.Invoke(_eventModifiers);
+
+            if (clamped || !Mathf.Approximately((float)previousCapacity, (float)capacity))
+            {
+                OnChronoBankChanged?.Invoke(_chronoBankSeconds);
+            }
         }
 
         public void SetEconomyRates(
@@ -127,10 +181,18 @@ namespace StudioClock.Core
             _overtimeMaxBonus = Math.Max(0.0, overtimeMaxBonus);
 
             double capacity = Math.Max(0.0, chronoBankCapacitySeconds);
-            if (!capacity.Equals(_chronoBankCapacitySeconds))
+            bool capacityChanged = !capacity.Equals(_chronoBankCapacitySeconds);
+            _chronoBankCapacitySeconds = capacity;
+
+            double effectiveCapacity = ChronoBankCapacitySeconds;
+            bool clamped = _chronoBankSeconds > effectiveCapacity;
+            if (clamped)
             {
-                _chronoBankCapacitySeconds = capacity;
-                _chronoBankSeconds = Math.Min(_chronoBankSeconds, capacity);
+                _chronoBankSeconds = effectiveCapacity;
+            }
+
+            if (capacityChanged || clamped)
+            {
                 OnChronoBankChanged?.Invoke(_chronoBankSeconds);
             }
         }
@@ -140,14 +202,15 @@ namespace StudioClock.Core
         /// </summary>
         public void TickChronoBank(double deltaSeconds, double fillRatePerSecond)
         {
-            if (_chronoBankCapacitySeconds <= 0.0 || fillRatePerSecond <= 0.0 || deltaSeconds <= 0.0)
+            double capacity = ChronoBankCapacitySeconds;
+            if (capacity <= 0.0 || fillRatePerSecond <= 0.0 || deltaSeconds <= 0.0)
             {
                 return;
             }
 
             double before = _chronoBankSeconds;
             _chronoBankSeconds = Math.Min(
-                _chronoBankCapacitySeconds,
+                capacity,
                 _chronoBankSeconds + fillRatePerSecond * deltaSeconds);
 
             if (_chronoBankSeconds - before > 0.0001)
@@ -247,7 +310,7 @@ namespace StudioClock.Core
 
             long newlyRewardedSeconds = wholeSeconds - _rewardedWholeSeconds;
             _rewardedWholeSeconds = wholeSeconds;
-            _currentGold += newlyRewardedSeconds * _goldPerSecond * _goldMultiplier * tapCashMultiplier;
+            _currentGold += newlyRewardedSeconds * _goldPerSecond * GoldMultiplier * tapCashMultiplier;
             OnGoldChanged?.Invoke(_currentGold);
         }
 

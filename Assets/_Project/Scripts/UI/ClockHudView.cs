@@ -11,11 +11,6 @@ namespace StudioClock.UI
     /// </summary>
     public sealed class ClockHudView : MonoBehaviour
     {
-        // Index 0 of the TMP sprite asset assigned on GoldText and FloatingFeedback.
-        // White wrapper stops the gold text color from tinting the cash sprite.
-        private const string CurrencyIconTag = "<color=#FFFFFF><sprite=0></color>";
-        private const string CashTextColor = "#FFC85C";
-
         [SerializeField] private ClockEconomyManager _economyManager;
         [SerializeField] private TMP_Text _timeText;
         [SerializeField] private TMP_Text _goldText;
@@ -26,6 +21,10 @@ namespace StudioClock.UI
         [SerializeField] private int _maxFloatingInstances = 12;
         [SerializeField] private float _floatingRiseDistance = 160f;
         [SerializeField] private float _floatingDuration = 0.7f;
+
+        [Header("Critical hit feedback")]
+        [SerializeField] private float _critFloatingScale = 1.5f;
+        [SerializeField] private Color _critTextColor = new Color32(255, 92, 92, 255);
 
         private long _displayedWholeSeconds = -1;
         private double _displayedGold = -1.0;
@@ -141,34 +140,23 @@ namespace StudioClock.UI
                 return;
             }
 
-            TMP_Text instance = Instantiate(_floatingTextPrefab, _feedbackAnchor);
-            RectTransform instanceRect = (RectTransform)instance.transform;
-            double cashPerClick = _economyManager.LastTapGoldValue;
-            instance.text =
-                $"<color={CashTextColor}>+{NumberFormatter.FormatDecimal(cashPerClick)}</color> {CurrencyIconTag}";
-            instanceRect.anchoredPosition = new Vector2(UnityEngine.Random.Range(-60f, 60f), 0f);
-            instance.alpha = 1f;
+            bool isCritical = _economyManager != null && _economyManager.LastTapWasCritical;
+            Color amountColor = isCritical
+                ? _critTextColor
+                : FloatingCashPopup.CashTextColor;
+            float scale = isCritical ? _critFloatingScale : 1f;
 
             _activeFloatingInstances++;
-
-            CanvasGroup canvasGroup = instance.GetComponent<CanvasGroup>();
-            if (canvasGroup != null)
-            {
-                canvasGroup.alpha = 1f;
-                canvasGroup.DOFade(0f, _floatingDuration).SetEase(Ease.InQuad);
-            }
-
-            instanceRect
-                .DOAnchorPosY(instanceRect.anchoredPosition.y + _floatingRiseDistance, _floatingDuration)
-                .SetEase(Ease.OutCubic)
-                .OnComplete(() =>
-                {
-                    _activeFloatingInstances--;
-                    if (instance != null)
-                    {
-                        Destroy(instance.gameObject);
-                    }
-                });
+            FloatingCashPopup.Spawn(
+                _floatingTextPrefab,
+                _feedbackAnchor,
+                _economyManager.LastTapGoldValue,
+                amountColor,
+                scale,
+                60f,
+                _floatingRiseDistance,
+                _floatingDuration,
+                () => _activeFloatingInstances--);
         }
 
         private static string FormatTime(long totalSeconds)
@@ -185,7 +173,8 @@ namespace StudioClock.UI
 
         private static string FormatGold(double gold)
         {
-            return $"{CurrencyIconTag} <color={CashTextColor}>{NumberFormatter.FormatCompact(gold)}</color>";
+            return $"{FloatingCashPopup.CurrencyIconTag} " +
+                $"<color={FloatingCashPopup.CashTextColorHex}>{NumberFormatter.FormatCompact(gold)}</color>";
         }
     }
 }

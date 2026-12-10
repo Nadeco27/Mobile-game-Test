@@ -91,6 +91,9 @@ namespace StudioClock.Data
                 case UpgradeType.OfflineCapHours:
                     modifiers.OfflineCapHoursBonus += totalEffect;
                     break;
+                case UpgradeType.EventChance:
+                    modifiers.EventChanceBonus += totalEffect;
+                    break;
                 case UpgradeType.Custom:
                     break;
             }

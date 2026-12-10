@@ -23,6 +23,7 @@ namespace StudioClock.UI
         [SerializeField] private TMP_Text _costText;
         [SerializeField] private Button _purchaseButton;
         [SerializeField] private Image _iconImage;
+        [SerializeField] private NotificationBadge _notificationBadge;
 
         private ClockEconomyManager _economyManager;
         private UpgradeManager _upgradeManager;
@@ -124,6 +125,11 @@ namespace StudioClock.UI
 
         private void HandlePurchaseClicked()
         {
+            if (_notificationBadge != null)
+            {
+                _notificationBadge.SetVisible(false);
+            }
+
             if (_upgradeManager == null || _definition == null)
             {
                 return;
@@ -201,7 +207,14 @@ namespace StudioClock.UI
 
             if (_purchaseButton != null)
             {
-                _purchaseButton.interactable = !isMaxLevel && _economyManager.CurrentGold >= nextCost;
+                bool canAfford = _economyManager.CurrentGold >= nextCost;
+                _purchaseButton.interactable = !isMaxLevel && canAfford;
+
+                if (_notificationBadge != null)
+                {
+                    // Only a never-bought upgrade the player can pay for right now gets a dot.
+                    _notificationBadge.SetVisible(level == 0 && !isMaxLevel && canAfford);
+                }
             }
 
             if (_iconImage != null)
@@ -229,6 +242,7 @@ namespace StudioClock.UI
                 UpgradeType.OvertimeBonus => $"+{NumberFormatter.FormatDecimal(effect)}x combo",
                 UpgradeType.ChronoBankSeconds => $"+{NumberFormatter.FormatDecimal(effect)} s bank",
                 UpgradeType.OfflineCapHours => $"+{NumberFormatter.FormatDecimal(effect)} h offline",
+                UpgradeType.EventChance => $"+{NumberFormatter.FormatDecimal(effect)}% event",
                 _ => $"+{NumberFormatter.FormatDecimal(effect)}"
             };
         }
@@ -258,6 +272,7 @@ namespace StudioClock.UI
                 UpgradeType.OvertimeBonus => new Color32(255, 158, 66, 255),
                 UpgradeType.ChronoBankSeconds => new Color32(96, 226, 255, 255),
                 UpgradeType.OfflineCapHours => new Color32(176, 152, 255, 255),
+                UpgradeType.EventChance => new Color32(255, 170, 80, 255),
                 UpgradeType.ClockSkin => new Color32(255, 215, 94, 255),
                 _ => new Color32(150, 156, 170, 255)
             };

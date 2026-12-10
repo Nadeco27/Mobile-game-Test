@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Globalization;
+using StudioClock.Calendar;
 using StudioClock.Core;
 using StudioClock.Data;
 using StudioClock.Dialogue;
+using StudioClock.UI;
 using StudioClock.Upgrades;
 using UnityEngine;
 using UnityEngine.UI;
@@ -36,6 +38,9 @@ namespace StudioClock.Dev
         private UpgradeManager _upgrades;
         private SaveSystem _saveSystem;
         private DialogueDirector _dialogueDirector;
+        private GameCalendar _calendar;
+        private CalendarScheduler _scheduler;
+        private CalendarOverlayController _calendarOverlay;
         private Canvas _canvas;
         private GameObject _inputBlocker;
 
@@ -121,6 +126,7 @@ namespace StudioClock.Dev
             DrawState();
             DrawCash();
             DrawTime();
+            DrawCalendar();
             DrawUpgrades();
             DrawDialogues();
             DrawSave();
@@ -200,6 +206,21 @@ namespace StudioClock.Dev
             if (_dialogueDirector == null)
             {
                 _dialogueDirector = FindFirstObjectByType<DialogueDirector>(FindObjectsInactive.Include);
+            }
+
+            if (_calendar == null)
+            {
+                _calendar = FindFirstObjectByType<GameCalendar>(FindObjectsInactive.Include);
+            }
+
+            if (_scheduler == null)
+            {
+                _scheduler = FindFirstObjectByType<CalendarScheduler>(FindObjectsInactive.Include);
+            }
+
+            if (_calendarOverlay == null)
+            {
+                _calendarOverlay = FindFirstObjectByType<CalendarOverlayController>(FindObjectsInactive.Include);
             }
         }
 
@@ -319,6 +340,55 @@ namespace StudioClock.Dev
                 _upgrades.TickAutoProgression(3600.0);
             }
 
+            GUILayout.Space(10f);
+        }
+
+        private void DrawCalendar()
+        {
+            GUILayout.Label("<b>Calendar</b>");
+            if (_calendar == null || _scheduler == null)
+            {
+                GUILayout.Label("Calendar managers missing.");
+                return;
+            }
+
+            GUILayout.Label(
+                $"Date {_calendar.CurrentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}   " +
+                $"Day {_scheduler.CurrentDayIndex}   Speed {_calendar.MeasuredSecondsPerSecond:0.##}/s");
+
+            string activeEvent = "none";
+            CalendarEventDefinitionSO activeDefinition = _scheduler.ResolveDefinition(_scheduler.GetActiveEvent());
+            if (activeDefinition != null)
+            {
+                activeEvent = $"{activeDefinition.DisplayName} ({(activeDefinition.IsPositive ? "positive" : "penalty")})";
+            }
+
+            GUILayout.Label(
+                $"Chance {_scheduler.EventChancePercent:0.##}%   Forecast {_scheduler.ForecastDays}d   " +
+                $"Scheduled {_scheduler.Schedule.Count}   Active: {activeEvent}");
+
+            GUILayout.BeginHorizontal();
+            if (SmallButton("Open calendar", 150f) && _calendarOverlay != null)
+            {
+                // The debug panel owns a full-screen raycast blocker; close it so the overlay is usable.
+                _calendarOverlay.Open();
+                Toggle();
+            }
+
+            if (SmallButton("Roll now", 110f))
+            {
+                if (_scheduler.TryScheduleRandomEvent(out long dayIndex))
+                {
+                    Debug.Log($"[Debug] Scheduled event on day {dayIndex}.");
+                }
+            }
+
+            if (SmallButton("Clear events", 140f))
+            {
+                _scheduler.ClearSchedule();
+            }
+
+            GUILayout.EndHorizontal();
             GUILayout.Space(10f);
         }
 

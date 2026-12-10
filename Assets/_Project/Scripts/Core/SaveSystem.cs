@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using StudioClock.Calendar;
 using StudioClock.Upgrades;
 using UnityEngine;
 
@@ -13,12 +14,21 @@ namespace StudioClock.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 1;
+        public int version = 3;
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
         public List<string> seenDialogues = new List<string>();
         public string lastSavedTimestampUtc;
+
+        /// <summary>First launch date, ISO yyyy-MM-dd. Empty on saves made before the calendar existed.</summary>
+        public string startDateLocal;
+
+        /// <summary>One entry per scheduled game day. Empty until the scheduler lands an event.</summary>
+        public List<ScheduledCalendarEvent> scheduledEvents = new List<ScheduledCalendarEvent>();
+
+        /// <summary>Wall clock of the last roll attempt, so offline catch-up knows what it missed.</summary>
+        public string lastEventRollTimestampUtc;
     }
 
     /// <summary>
@@ -26,11 +36,13 @@ namespace StudioClock.Core
     /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
-        private const int CurrentVersion = 1;
+        private const int CurrentVersion = 3;
         private const string DefaultFileName = "clockidle_save.json";
 
         [SerializeField] private ClockEconomyManager _economyManager;
         [SerializeField] private UpgradeManager _upgradeManager;
+        [SerializeField] private GameCalendar _gameCalendar;
+        [SerializeField] private CalendarScheduler _calendarScheduler;
         [SerializeField] private float _autoSaveIntervalSeconds = 30f;
         [SerializeField] private float _maxOfflineHours = 8f;
         [SerializeField] private string _saveFilePathOverride;
@@ -120,19 +132,32 @@ namespace StudioClock.Core
                 // Seen ids must land before RestoreState: restoring gold fires the director's
                 // threshold check, which would otherwise replay an already-finished opening.
                 RestoreSeenDialogues(data.seenDialogues);
+                RestoreCalendar(data.startDateLocal);
                 _economyManager.RestoreState(data.totalSeconds, data.currentGold);
                 _upgradeManager.RestoreLevels(data.upgrades);
 
+                double offlineCapHours = CalculateOfflineCapHours(
+                    _maxOfflineHours,
+                    _upgradeManager.OfflineCapHoursBonus,
+                    _economyManager.EventModifiers);
                 double offlineSeconds = CalculateOfflineIdleSeconds(
                     data.lastSavedTimestampUtc,
                     DateTime.UtcNow,
                     _upgradeManager.AutoSecondsPerSecond,
-                    _maxOfflineHours + _upgradeManager.OfflineCapHoursBonus);
+                    offlineCapHours);
 
                 if (offlineSeconds > 0.0)
                 {
                     _economyManager.AdvanceTime(offlineSeconds);
                 }
+
+                // The jump is loaded time, not live speed; keep the forecast tier honest.
+                _gameCalendar?.ResetSpeedSampling();
+
+                // Restore the schedule only after the offline grant: event modifiers must never
+                // amplify time that was already paid out. Rolls then replay on the reached day.
+                _calendarScheduler?.RestoreState(data.scheduledEvents, data.lastEventRollTimestampUtc);
+                _calendarScheduler?.CatchUpOffline(DateTime.UtcNow);
 
                 Debug.Log($"[SaveSystem] Loaded save. Offline idle seconds granted: {offlineSeconds:0.##}.");
             }
@@ -191,6 +216,10 @@ namespace StudioClock.Core
             }
 
             ClearSeenDialogues();
+
+            // A wiped save is a fresh game, so the calendar anchors to today again.
+            _gameCalendar?.SetStartDate(DateTime.Now.Date);
+            _calendarScheduler?.ResetState();
         }
 
         public void SaveGame()
@@ -209,7 +238,14 @@ namespace StudioClock.Core
                     currentGold = _economyManager.CurrentGold,
                     upgrades = _upgradeManager.CaptureLevels(),
                     seenDialogues = new List<string>(_seenDialogues),
-                    lastSavedTimestampUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
+                    lastSavedTimestampUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                    startDateLocal = _gameCalendar != null ? _gameCalendar.StartDateIso : string.Empty,
+                    scheduledEvents = _calendarScheduler != null
+                        ? _calendarScheduler.CaptureSchedule()
+                        : new List<ScheduledCalendarEvent>(),
+                    lastEventRollTimestampUtc = _calendarScheduler != null
+                        ? _calendarScheduler.GetRollTimestampUtc()
+                        : string.Empty
                 };
 
                 string path = SavePath;
@@ -237,10 +273,23 @@ namespace StudioClock.Core
         }
 
         /// <summary>
+        /// Total offline window: upgrade bonus and event flat hours, then the event multiplier.
+        /// </summary>
+        public static double CalculateOfflineCapHours(
+            float baseOfflineHours,
+            double upgradeBonusHours,
+            EconomyEventModifiers eventModifiers)
+        {
+            double flatHours = Math.Max(
+                0.0,
+                baseOfflineHours + upgradeBonusHours + eventModifiers.offlineFlatHours);
+            return flatHours * eventModifiers.OfflineMultiplier;
+        }
+
+        /// <summary>
         /// Capped offline idle seconds. Negative or malformed timestamps yield zero (clock-tamper guard).
         /// </summary>
-        public static double CalculateOfflineIdleSeconds(
-            string lastSavedTimestampUtc,
+        public static double CalculateOfflineIdleSeconds(            string lastSavedTimestampUtc,
             DateTime nowUtc,
             double autoSecondsPerSecond,
             double maxOfflineHours)
@@ -283,6 +332,28 @@ namespace StudioClock.Core
                 {
                     _seenDialogues.Add(dialogueId);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Restores the first-launch anchor. Missing or malformed values keep the device date
+        /// resolved by the calendar, which covers saves written before the calendar existed.
+        /// </summary>
+        private void RestoreCalendar(string startDateLocal)
+        {
+            if (_gameCalendar == null || string.IsNullOrWhiteSpace(startDateLocal))
+            {
+                return;
+            }
+
+            if (DateTime.TryParseExact(
+                    startDateLocal.Trim(),
+                    GameCalendar.IsoDateFormat,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime startDate))
+            {
+                _gameCalendar.SetStartDate(startDate);
             }
         }
 

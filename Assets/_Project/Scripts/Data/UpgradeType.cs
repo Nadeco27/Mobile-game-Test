@@ -13,6 +13,7 @@ namespace StudioClock.Data
         OvertimeBonus,
         ChronoBankSeconds,
         OfflineCapHours,
+        EventChance,
         ClockSkin,
         Custom
     }

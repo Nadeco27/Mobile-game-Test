@@ -15,9 +15,20 @@ namespace StudioClock.UI
         [SerializeField] private GameObject _buttonRoot;
         [SerializeField] private Button _claimButton;
         [SerializeField] private TMP_Text _amountText;
+        [SerializeField] private NotificationBadge _notificationBadge;
+        [SerializeField] private RectTransform _feedbackAnchor;
+        [SerializeField] private TMP_Text _floatingTextPrefab;
+
+        [Header("Claim feedback")]
+        [SerializeField] private int _maxFloatingInstances = 6;
+        [SerializeField] private float _floatingRiseDistance = 140f;
+        [SerializeField] private float _floatingDuration = 0.8f;
+        [SerializeField] private float _floatingScale = 0.75f;
+        [SerializeField] private float _floatingJitter = 24f;
 
         private Vector3 _buttonBaseScale;
         private bool _hasButtonBaseScale;
+        private int _activeFloatingInstances;
 
         private void OnEnable()
         {
@@ -56,26 +67,68 @@ namespace StudioClock.UI
 
         private void HandleClaimClicked()
         {
-            if (_economyManager == null || _economyManager.ClaimChronoBank() <= 0.0)
+            if (_economyManager == null)
             {
                 return;
             }
 
-            if (_claimButton != null)
+            double claimedSeconds = _economyManager.ClaimChronoBank();
+            if (claimedSeconds <= 0.0)
             {
-                Transform buttonTransform = _claimButton.transform;
-
-                if (!_hasButtonBaseScale)
-                {
-                    _buttonBaseScale = buttonTransform.localScale;
-                    _hasButtonBaseScale = true;
-                }
-
-                buttonTransform.DOKill();
-                // Reset first: killing mid-punch would otherwise leave the button enlarged.
-                buttonTransform.localScale = _buttonBaseScale;
-                buttonTransform.DOPunchScale(new Vector3(0.08f, 0.08f, 0f), 0.2f, 6, 0.5f);
+                return;
             }
+
+            if (_notificationBadge != null)
+            {
+                _notificationBadge.SetVisible(false);
+            }
+
+            SpawnCashFeedback(claimedSeconds);
+            PunchButton();
+        }
+
+        private void SpawnCashFeedback(double claimedSeconds)
+        {
+            // AdvanceTime pays whole seconds at the idle rate; the popup mirrors that value.
+            double cash = claimedSeconds * _economyManager.GoldPerSecond * _economyManager.GoldMultiplier;
+            if (cash <= 0.0 || _floatingTextPrefab == null || _feedbackAnchor == null ||
+                _activeFloatingInstances >= _maxFloatingInstances)
+            {
+                return;
+            }
+
+            _activeFloatingInstances++;
+            FloatingCashPopup.Spawn(
+                _floatingTextPrefab,
+                _feedbackAnchor,
+                cash,
+                FloatingCashPopup.CashTextColor,
+                _floatingScale,
+                _floatingJitter,
+                _floatingRiseDistance,
+                _floatingDuration,
+                () => _activeFloatingInstances--);
+        }
+
+        private void PunchButton()
+        {
+            if (_claimButton == null)
+            {
+                return;
+            }
+
+            Transform buttonTransform = _claimButton.transform;
+
+            if (!_hasButtonBaseScale)
+            {
+                _buttonBaseScale = buttonTransform.localScale;
+                _hasButtonBaseScale = true;
+            }
+
+            buttonTransform.DOKill();
+            // Reset first: killing mid-punch would otherwise leave the button enlarged.
+            buttonTransform.localScale = _buttonBaseScale;
+            buttonTransform.DOPunchScale(new Vector3(0.08f, 0.08f, 0f), 0.2f, 6, 0.5f);
         }
 
         private void Refresh(double seconds)
@@ -88,6 +141,11 @@ namespace StudioClock.UI
 
             if (!hasBank)
             {
+                if (_notificationBadge != null)
+                {
+                    _notificationBadge.SetVisible(false);
+                }
+
                 return;
             }
 
@@ -100,6 +158,12 @@ namespace StudioClock.UI
             if (_amountText != null)
             {
                 _amountText.text = $"{NumberFormatter.FormatCompact(seconds)}s";
+            }
+
+            if (_notificationBadge != null)
+            {
+                double capacity = _economyManager.ChronoBankCapacitySeconds;
+                _notificationBadge.SetVisible(seconds >= capacity - 0.0001);
             }
         }
     }

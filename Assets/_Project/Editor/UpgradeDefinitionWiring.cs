@@ -21,17 +21,19 @@ namespace StudioClock.EditorTools
         [MenuItem("StudioClock/Wire Upgrade Definitions")]
         public static void WireFromMenu()
         {
+            // Open the scene before loading definitions: opening a scene can unload
+            // freshly created assets, which would leave null entries in the list.
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != ScenePath)
+            {
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+
             List<UpgradeDefinitionSO> definitions = LoadDefinitions();
             if (definitions.Count == 0)
             {
                 Debug.LogError($"[UpgradeWiring] No definitions found in {DefinitionFolder}.");
                 return;
-            }
-
-            Scene scene = EditorSceneManager.GetActiveScene();
-            if (scene.path != ScenePath)
-            {
-                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             }
 
             UpgradeManager manager = Object.FindFirstObjectByType<UpgradeManager>(FindObjectsInactive.Include);

@@ -24,6 +24,9 @@ namespace StudioClock.Data
         /// <summary>Extra offline cap hours on top of the base cap.</summary>
         public double OfflineCapHoursBonus { get; set; }
 
+        /// <summary>Percentage points added to the calendar event roll chance.</summary>
+        public double EventChanceBonus { get; set; }
+
         public void Reset()
         {
             ClickPowerBonus = 0.0;
@@ -34,6 +37,7 @@ namespace StudioClock.Data
             OvertimeBonus = 0.0;
             ChronoBankSeconds = 0.0;
             OfflineCapHoursBonus = 0.0;
+            EventChanceBonus = 0.0;
         }
     }
 }

@@ -21,8 +21,12 @@ namespace StudioClock.EditorTools
         private const string ScenePath = "Assets/_Project/Scenes/MainScene.unity";
         private const string DefinitionFolder = "Assets/_Project/ScriptableObjects";
         private const string FontPath = "Assets/_Project/Font/W95F SDF.asset";
+        private const string BankSpritePath = "Assets/_Project/Art/Sprites/Bank.png";
+        private const string FloatingFeedbackPath = "Assets/_Project/Prefabs/UI/FloatingFeedback.prefab";
 
-        private static readonly Color ButtonColor = new Color32(48, 56, 78, 255);
+        private const float BankIconSize = 150f;
+        private const float BankAmountHeight = 36f;
+
         private static readonly Color TextColor = new Color32(255, 200, 92, 255);
 
         [MenuItem("StudioClock/Add New Upgrades")]
@@ -190,6 +194,22 @@ namespace StudioClock.EditorTools
                 font = TMP_Settings.defaultFontAsset;
             }
 
+            Sprite bankSprite = AssetDatabase.LoadAssetAtPath<Sprite>(BankSpritePath);
+            if (bankSprite == null)
+            {
+                throw new IOException($"Bank sprite missing at {BankSpritePath}.");
+            }
+
+            GameObject feedbackPrefab =
+                AssetDatabase.LoadAssetAtPath<GameObject>(FloatingFeedbackPath);
+            TMP_Text floatingTextPrefab = feedbackPrefab != null
+                ? feedbackPrefab.GetComponent<TMP_Text>()
+                : null;
+            if (floatingTextPrefab == null)
+            {
+                throw new IOException($"Floating feedback prefab missing at {FloatingFeedbackPath}.");
+            }
+
             Transform existing = hud.transform.Find("ChronoBank");
             if (existing != null)
             {
@@ -204,7 +224,9 @@ namespace StudioClock.EditorTools
             rootRect.anchorMax = new Vector2(1f, 1f);
             rootRect.pivot = new Vector2(1f, 1f);
             rootRect.anchoredPosition = new Vector2(-24f, -150f);
-            rootRect.sizeDelta = new Vector2(220f, 96f);
+            rootRect.sizeDelta = new Vector2(
+                BankIconSize,
+                BankIconSize + BankAmountHeight);
 
             GameObject buttonObject = new GameObject(
                 "ClaimButton",
@@ -214,13 +236,16 @@ namespace StudioClock.EditorTools
             buttonObject.transform.SetParent(root.transform, false);
 
             RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
-            buttonRect.anchorMin = Vector2.zero;
-            buttonRect.anchorMax = Vector2.one;
-            buttonRect.offsetMin = Vector2.zero;
-            buttonRect.offsetMax = Vector2.zero;
+            buttonRect.anchorMin = new Vector2(0.5f, 1f);
+            buttonRect.anchorMax = new Vector2(0.5f, 1f);
+            buttonRect.pivot = new Vector2(0.5f, 1f);
+            buttonRect.anchoredPosition = Vector2.zero;
+            buttonRect.sizeDelta = new Vector2(BankIconSize, BankIconSize);
 
             Image buttonImage = buttonObject.GetComponent<Image>();
-            buttonImage.color = ButtonColor;
+            buttonImage.sprite = bankSprite;
+            buttonImage.color = Color.white;
+            buttonImage.preserveAspect = true;
 
             Button claimButton = buttonObject.GetComponent<Button>();
             claimButton.targetGraphic = buttonImage;
@@ -229,18 +254,31 @@ namespace StudioClock.EditorTools
             textObject.transform.SetParent(buttonObject.transform, false);
 
             RectTransform textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(8f, 6f);
-            textRect.offsetMax = new Vector2(-8f, -6f);
+            // Sits under the icon; the button rect has no mask so the label may overflow it.
+            textRect.anchorMin = new Vector2(0.5f, 0f);
+            textRect.anchorMax = new Vector2(0.5f, 0f);
+            textRect.pivot = new Vector2(0.5f, 1f);
+            textRect.anchoredPosition = new Vector2(0f, -4f);
+            textRect.sizeDelta = new Vector2(BankIconSize, BankAmountHeight);
 
             TextMeshProUGUI amountText = textObject.GetComponent<TextMeshProUGUI>();
             amountText.font = font;
-            amountText.fontSize = 34f;
+            amountText.fontSize = 30f;
             amountText.alignment = TextAlignmentOptions.Center;
             amountText.color = TextColor;
             amountText.text = "0s";
             amountText.raycastTarget = false;
+
+            GameObject feedbackObject = new GameObject("FeedbackAnchor", typeof(RectTransform));
+            feedbackObject.transform.SetParent(root.transform, false);
+
+            RectTransform feedbackRect = feedbackObject.GetComponent<RectTransform>();
+            // Popups rise from the middle of the icon, above the button in draw order.
+            feedbackRect.anchorMin = new Vector2(0.5f, 1f);
+            feedbackRect.anchorMax = new Vector2(0.5f, 1f);
+            feedbackRect.pivot = new Vector2(0.5f, 0.5f);
+            feedbackRect.anchoredPosition = new Vector2(0f, -BankIconSize * 0.5f);
+            feedbackRect.sizeDelta = new Vector2(10f, 10f);
 
             buttonObject.SetActive(false);
 
@@ -250,6 +288,8 @@ namespace StudioClock.EditorTools
             serializedView.FindProperty("_buttonRoot").objectReferenceValue = buttonObject;
             serializedView.FindProperty("_claimButton").objectReferenceValue = claimButton;
             serializedView.FindProperty("_amountText").objectReferenceValue = amountText;
+            serializedView.FindProperty("_feedbackAnchor").objectReferenceValue = feedbackRect;
+            serializedView.FindProperty("_floatingTextPrefab").objectReferenceValue = floatingTextPrefab;
             serializedView.ApplyModifiedPropertiesWithoutUndo();
         }
     }

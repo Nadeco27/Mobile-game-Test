@@ -28,6 +28,7 @@ namespace StudioClock.Upgrades
         public double OvertimeMaxBonus { get; private set; }
         public double ChronoBankCapacitySeconds { get; private set; }
         public double OfflineCapHoursBonus { get; private set; }
+        public double EventChanceBonus { get; private set; }
 
         public event Action OnUpgradesChanged;
 
@@ -97,13 +98,20 @@ namespace StudioClock.Upgrades
 
         public void TickAutoProgression(double deltaSeconds)
         {
-            if (_isProgressionPaused || _economyManager == null || AutoSecondsPerSecond <= 0.0 || deltaSeconds <= 0.0)
+            if (_isProgressionPaused || _economyManager == null || deltaSeconds <= 0.0)
             {
                 return;
             }
 
-            _economyManager.AdvanceTime(deltaSeconds * AutoSecondsPerSecond);
-            _economyManager.TickChronoBank(deltaSeconds, AutoSecondsPerSecond);
+            double idleRate = (AutoSecondsPerSecond + _economyManager.EventIdleFlatSecondsPerSecond)
+                * _economyManager.EventIdleRateMultiplier;
+            if (idleRate <= 0.0)
+            {
+                return;
+            }
+
+            _economyManager.AdvanceTime(deltaSeconds * idleRate);
+            _economyManager.TickChronoBank(deltaSeconds, idleRate);
         }
 
         public List<UpgradeLevelEntry> CaptureLevels()
@@ -165,6 +173,7 @@ namespace StudioClock.Upgrades
             OvertimeMaxBonus = Math.Max(0.0, _modifiers.OvertimeBonus);
             ChronoBankCapacitySeconds = Math.Max(0.0, _modifiers.ChronoBankSeconds);
             OfflineCapHoursBonus = Math.Max(0.0, _modifiers.OfflineCapHoursBonus);
+            EventChanceBonus = Math.Max(0.0, _modifiers.EventChanceBonus);
 
             if (_economyManager != null)
             {

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ea3a38cae732c34c82570faa66814f9, type: 3}
+  m_Name: SO_Event_QuarterlyReview
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Calendar.CalendarEventDefinitionSO
+  _eventId: event_quarterly_review
+  _displayName: Quarterly Review
+  _shortDescription: Numbers are up. The board is pleased.
+  _detailDescription: Slides look good, coffee is fresh, and nobody asks about the
+    budget. Idle output ticks up for the day.
+  _icon: {fileID: 0}
+  _weight: 10
+  _effects:
+  - _stat: 0
+    _mode: 0
+    _value: 10
