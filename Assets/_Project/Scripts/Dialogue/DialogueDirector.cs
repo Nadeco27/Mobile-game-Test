@@ -17,6 +17,7 @@ namespace StudioClock.Dialogue
         [SerializeField] private UpgradeManager _upgradeManager;
         [SerializeField] private SaveSystem _saveSystem;
         [SerializeField] private DialogueView _dialogueView;
+        [SerializeField] private PreDialogueSequenceDirector _preDialogueDirector;
         [SerializeField] private List<DialogueSequenceSO> _sequences = new List<DialogueSequenceSO>();
 
         public IReadOnlyList<DialogueSequenceSO> Sequences => _sequences;
@@ -56,6 +57,7 @@ namespace StudioClock.Dialogue
             // Never leave the clock frozen if the director is torn down mid-conversation.
             if (_activeSequence != null)
             {
+                _preDialogueDirector?.StopActive();
                 _activeSequence = null;
                 SetProgressionPaused(false);
                 _dialogueView.Hide();
@@ -88,12 +90,33 @@ namespace StudioClock.Dialogue
 
             if (_activeSequence != null)
             {
+                _preDialogueDirector?.StopActive();
                 _activeSequence = null;
                 _dialogueView.Hide();
                 SetProgressionPaused(false);
             }
 
             StartSequence(sequence);
+        }
+
+        /// <summary>
+        /// Testing hook: replays the opening set (and its pre-dialogue beat) without wiping progress.
+        /// </summary>
+        public void PlayOpeningSequence()
+        {
+            DialogueSequenceSO opening = null;
+            foreach (DialogueSequenceSO sequence in _sequences)
+            {
+                if (sequence != null && (opening == null || sequence.TriggerCash < opening.TriggerCash))
+                {
+                    opening = sequence;
+                }
+            }
+
+            if (opening != null)
+            {
+                PlaySequenceNow(opening);
+            }
         }
 
         /// <summary>
@@ -114,6 +137,7 @@ namespace StudioClock.Dialogue
                 return;
             }
 
+            _preDialogueDirector?.StopActive();
             _activeSequence = null;
             _dialogueView.Hide();
             SetProgressionPaused(false);
@@ -121,7 +145,8 @@ namespace StudioClock.Dialogue
 
         private void HandleAdvanceRequested()
         {
-            if (_activeSequence == null)
+            if (_activeSequence == null ||
+                (_preDialogueDirector != null && _preDialogueDirector.IsPlaying))
             {
                 return;
             }
@@ -194,8 +219,26 @@ namespace StudioClock.Dialogue
             _lineIndex = 0;
 
             SetProgressionPaused(true);
+
+            // An unseen opening may own an interactive beat; the dialogue waits until it finishes.
+            if (_preDialogueDirector != null &&
+                _preDialogueDirector.TryPlay(sequence.DialogueId, BeginActiveDialogue))
+            {
+                return;
+            }
+
+            BeginActiveDialogue();
+        }
+
+        private void BeginActiveDialogue()
+        {
+            if (_activeSequence == null || _dialogueView == null)
+            {
+                return;
+            }
+
             _dialogueView.Show();
-            _dialogueView.PlayLine(sequence.Lines[0]);
+            _dialogueView.PlayLine(_activeSequence.Lines[0]);
         }
 
         private void FinishActiveSequence()

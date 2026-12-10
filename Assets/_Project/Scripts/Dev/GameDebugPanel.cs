@@ -455,6 +455,13 @@ namespace StudioClock.Dev
                 _saveSystem.ClearSeenDialogues();
             }
 
+            if (SmallButton("Replay intro", 160f))
+            {
+                // The debug panel blocks UGUI taps; close it so the sign box can be tapped.
+                _dialogueDirector.PlayOpeningSequence();
+                Toggle();
+            }
+
             if (_dialogueDirector.IsPlaying)
             {
                 GUILayout.BeginHorizontal();
