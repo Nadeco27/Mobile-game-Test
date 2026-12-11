@@ -20,7 +20,7 @@ namespace StudioClock.EditorTools
     public static class DialogueSetup
     {
         private const string ScenePath = "Assets/_Project/Scenes/MainScene.unity";
-        private const string DialogueFolder = "Assets/_Project/Dialogue";
+        private const string DialogueFolder = "Assets/_Project/ScriptableObjects/Dialogue";
         private const string FontPath = "Assets/_Project/Font/W95F SDF.asset";
 
         private const string SpeakerName = "Elias Vane";

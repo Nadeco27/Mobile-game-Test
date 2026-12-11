@@ -13,15 +13,15 @@ MonoBehaviour:
   m_Name: Voice_BrightYouth
   m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.CharacterVoiceProfileSO
   _characterId: voice_bright_youth
-  _characterName: Pip
+  _characterName: You
   _portrait: {fileID: 0}
-  _basePitchHz: 280
-  _breathiness: 0.12
-  _pitchJitter: 0.05
+  _basePitchHz: 231
+  _breathiness: 0.06
+  _pitchJitter: 0.02
   _formantScale: 1.32
   _mouthOpenness: 1.05
   _wobbleRateHz: 0
-  _wobbleDepth: 0
+  _wobbleDepth: 0.015
   _speakingSpeedMultiplier: 1.15
   _vowelOverrides: []
   _inlineSfx: []

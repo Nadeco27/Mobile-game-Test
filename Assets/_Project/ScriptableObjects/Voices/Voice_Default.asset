@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: Voice_Default
   m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Data.CharacterVoiceProfileSO
   _characterId: voice_default
-  _characterName: Elias Vane
+  _characterName: Boss
   _portrait: {fileID: 0}
-  _basePitchHz: 140
-  _breathiness: 0.15
-  _pitchJitter: 0.03
-  _formantScale: 1
+  _basePitchHz: 86
+  _breathiness: 0.34
+  _pitchJitter: 0.052
+  _formantScale: 0.75
   _mouthOpenness: 0.95
-  _wobbleRateHz: 0
+  _wobbleRateHz: 0.5
   _wobbleDepth: 0
   _speakingSpeedMultiplier: 1
   _vowelOverrides: []

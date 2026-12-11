@@ -15,7 +15,7 @@ Multiple effects on the same span:
 <link=wave+title>the old workshop</link>
 ```
 
-Tags can be used in the `Text` field of any `DialogueSequenceSO` asset under `Assets/_Project/Dialogue`.
+Tags can be used in the `Text` field of any `DialogueSequenceSO` asset under `Assets/_Project/ScriptableObjects/Dialogue`.
 
 ## Available tags
 
