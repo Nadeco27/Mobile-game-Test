@@ -14,7 +14,7 @@ namespace StudioClock.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 4;
+        public int version = 5;
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
@@ -38,6 +38,12 @@ namespace StudioClock.Core
 
         /// <summary>Wall clock of the last roll attempt, so offline catch-up knows what it missed.</summary>
         public string lastEventRollTimestampUtc;
+
+        /// <summary>Mixer levels, saved from version 5. Older saves migrate to full volume.</summary>
+        public float masterVolume = 1f;
+        public float musicVolume = 1f;
+        public float sfxVolume = 1f;
+        public float voiceVolume = 1f;
     }
 
     /// <summary>
@@ -46,7 +52,7 @@ namespace StudioClock.Core
     /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
-        private const int CurrentVersion = 4;
+        private const int CurrentVersion = 5;
         private const string DefaultFileName = "clockidle_save.json";
 
         // A reward shorter than this stays parked instead of flashing a 00:00 panel.
@@ -56,6 +62,7 @@ namespace StudioClock.Core
         [SerializeField] private UpgradeManager _upgradeManager;
         [SerializeField] private GameCalendar _gameCalendar;
         [SerializeField] private CalendarScheduler _calendarScheduler;
+        [SerializeField] private StudioClock.Audio.AudioManager _audioManager;
         [SerializeField] private float _autoSaveIntervalSeconds = 30f;
         [SerializeField] private float _maxOfflineHours = 8f;
         [SerializeField] private string _saveFilePathOverride;
@@ -68,6 +75,16 @@ namespace StudioClock.Core
         private double _pendingIdleSeconds;
         private double _pendingIdleGold;
         private double _pendingAwaySeconds;
+
+        private float _masterVolume = 1f;
+        private float _musicVolume = 1f;
+        private float _sfxVolume = 1f;
+        private float _voiceVolume = 1f;
+
+        public float MasterVolume => _masterVolume;
+        public float MusicVolume => _musicVolume;
+        public float SfxVolume => _sfxVolume;
+        public float VoiceVolume => _voiceVolume;
 
         public string SavePath => string.IsNullOrEmpty(_savePath) ? ResolveSavePath() : _savePath;
 
@@ -85,6 +102,12 @@ namespace StudioClock.Core
         private void Awake()
         {
             _savePath = ResolveSavePath();
+
+            if (_audioManager == null)
+            {
+                _audioManager = FindFirstObjectByType<StudioClock.Audio.AudioManager>(
+                    FindObjectsInactive.Include);
+            }
         }
 
         private void Start()
@@ -124,11 +147,30 @@ namespace StudioClock.Core
             _economyManager = economyManager;
             _upgradeManager = upgradeManager;
 
+            if (_audioManager == null)
+            {
+                _audioManager = FindFirstObjectByType<StudioClock.Audio.AudioManager>(
+                    FindObjectsInactive.Include);
+            }
+
             if (!string.IsNullOrEmpty(savePathOverride))
             {
                 _saveFilePathOverride = savePathOverride;
                 _savePath = savePathOverride;
             }
+        }
+
+        /// <summary>
+        /// Applies and remembers the four mixer levels. Persistence waits for the next autosave
+        /// or quit, so dragging a slider does not hammer the disk.
+        /// </summary>
+        public void SetAudioVolumes(float master, float music, float sfx, float voice)
+        {
+            _masterVolume = Mathf.Clamp01(master);
+            _musicVolume = Mathf.Clamp01(music);
+            _sfxVolume = Mathf.Clamp01(sfx);
+            _voiceVolume = Mathf.Clamp01(voice);
+            _audioManager?.ApplyVolumes(_masterVolume, _musicVolume, _sfxVolume, _voiceVolume);
         }
 
         public void LoadGame()
@@ -165,6 +207,12 @@ namespace StudioClock.Core
                 RestoreCalendar(data.startDateLocal);
                 _economyManager.RestoreState(data.totalSeconds, data.currentGold);
                 _upgradeManager.RestoreLevels(data.upgrades);
+                RestoreAudioVolumes(
+                    data.version,
+                    data.masterVolume,
+                    data.musicVolume,
+                    data.sfxVolume,
+                    data.voiceVolume);
                 RestorePendingReward(
                     data.pendingIdleSeconds,
                     data.pendingIdleGold,
@@ -284,6 +332,7 @@ namespace StudioClock.Core
             // A wiped save is a fresh game, so the calendar anchors to today again.
             _gameCalendar?.SetStartDate(DateTime.Now.Date);
             _calendarScheduler?.ResetState();
+            SetAudioVolumes(1f, 1f, 1f, 1f);
         }
 
         public void SaveGame()
@@ -312,7 +361,11 @@ namespace StudioClock.Core
                         : new List<ScheduledCalendarEvent>(),
                     lastEventRollTimestampUtc = _calendarScheduler != null
                         ? _calendarScheduler.GetRollTimestampUtc()
-                        : string.Empty
+                        : string.Empty,
+                    masterVolume = _masterVolume,
+                    musicVolume = _musicVolume,
+                    sfxVolume = _sfxVolume,
+                    voiceVolume = _voiceVolume
                 };
 
                 string path = SavePath;
@@ -401,6 +454,20 @@ namespace StudioClock.Core
             }
 
             return Math.Min(elapsedSeconds, maxOfflineHours * 3600.0);
+        }
+
+        /// <summary>
+        /// Older saves pre-date the mixer, so they open at full volume instead of silence.
+        /// </summary>
+        private void RestoreAudioVolumes(int version, float master, float music, float sfx, float voice)
+        {
+            if (version < 5)
+            {
+                SetAudioVolumes(1f, 1f, 1f, 1f);
+                return;
+            }
+
+            SetAudioVolumes(master, music, sfx, voice);
         }
 
         private void RestorePendingReward(double seconds, double gold, double awaySeconds)

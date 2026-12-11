@@ -182,7 +182,7 @@ namespace StudioClock.EditorTools
             passed &= Check(report, "dialogue director uses the router", DialogueUsesRouter());
 
             DialogueSequenceSO opening = AssetDatabase.LoadAssetAtPath<DialogueSequenceSO>(
-                "Assets/_Project/Dialogue/SO_Dialogue_00_Intro.asset");
+                "Assets/_Project/ScriptableObjects/Dialogue/SO_Dialogue_00_Intro.asset");
             passed &= Check(report, "opening dialogue id matches intro",
                 opening != null && opening.DialogueId == "intro");
 

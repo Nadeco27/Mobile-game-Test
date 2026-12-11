@@ -280,7 +280,9 @@ namespace StudioClock.EditorTools
             for (int index = overlay.GetSiblingIndex() + 1; index < overlay.parent.childCount; index++)
             {
                 Transform above = overlay.parent.GetChild(index);
-                if (above.name != "IdleRewardOverlay")
+                if (above.name != "IdleRewardOverlay" &&
+                    above.name != "SettingsOverlay" &&
+                    above.name != "SignatureIntroRoot")
                 {
                     throw new InvalidOperationException(
                         $"CalendarOverlay is covered by unexpected UIRoot child '{above.name}'.");

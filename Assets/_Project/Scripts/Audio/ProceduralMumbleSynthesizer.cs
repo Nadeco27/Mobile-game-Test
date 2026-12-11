@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using StudioClock.Data;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace StudioClock.Audio
 {
@@ -21,6 +22,8 @@ namespace StudioClock.Audio
 
         [SerializeField, Range(0f, 1f)] private float _masterVolume = 0.7f;
         [SerializeField, Range(1, 8)] private int _voicePoolSize = 4;
+        [SerializeField] private AudioMixerGroup _voiceMixerGroup;
+        [SerializeField] private AudioMixerGroup _sfxMixerGroup;
 
         private AudioSource[] _sources;
         private float[] _sourceBasePitch;
@@ -371,6 +374,7 @@ namespace StudioClock.Audio
 
             AudioSource source = _sources[index];
             source.Stop();
+            source.outputAudioMixerGroup = isVoice ? _voiceMixerGroup : _sfxMixerGroup;
             source.clip = clip;
             source.pitch = pitch;
             source.volume = Mathf.Clamp01(volume) * _masterVolume;

@@ -96,6 +96,8 @@ namespace StudioClock.Upgrades
             _isProgressionPaused = isPaused;
         }
 
+        public bool IsProgressionPaused => _isProgressionPaused;
+
         public void TickAutoProgression(double deltaSeconds)
         {
             if (_isProgressionPaused || _economyManager == null || deltaSeconds <= 0.0)
