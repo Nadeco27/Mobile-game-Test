@@ -25,10 +25,17 @@ namespace StudioClock.Dialogue
     {
         [SerializeField] private string _dialogueId = "dialogue_id";
         [SerializeField] private double _triggerCash;
+
+        /// <summary>
+        /// Explicit sets (story outros) are hidden from the gold-threshold scan and only play
+        /// when gameplay code calls for them.
+        /// </summary>
+        [SerializeField] private bool _playsOnlyWhenTriggered;
         [SerializeField] private List<DialogueLine> _lines = new List<DialogueLine>();
 
         public string DialogueId => _dialogueId;
         public double TriggerCash => _triggerCash;
+        public bool PlaysOnlyWhenTriggered => _playsOnlyWhenTriggered;
         public IReadOnlyList<DialogueLine> Lines => _lines;
     }
 }

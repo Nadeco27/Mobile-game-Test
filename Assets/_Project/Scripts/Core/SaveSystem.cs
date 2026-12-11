@@ -14,7 +14,7 @@ namespace StudioClock.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 5;
+        public int version = 6;
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
@@ -44,6 +44,12 @@ namespace StudioClock.Core
         public float musicVolume = 1f;
         public float sfxVolume = 1f;
         public float voiceVolume = 1f;
+
+        /// <summary>True once the $20M debt is paid. The tracker stays hidden from then on.</summary>
+        public bool storyDebtPaid;
+
+        /// <summary>True after the completion panel is dismissed. Endless mode is active.</summary>
+        public bool storyCompleted;
     }
 
     /// <summary>
@@ -52,7 +58,7 @@ namespace StudioClock.Core
     /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
-        private const int CurrentVersion = 5;
+        private const int CurrentVersion = 6;
         private const string DefaultFileName = "clockidle_save.json";
 
         // A reward shorter than this stays parked instead of flashing a 00:00 panel.
@@ -81,10 +87,17 @@ namespace StudioClock.Core
         private float _sfxVolume = 1f;
         private float _voiceVolume = 1f;
 
+        private bool _storyDebtPaid;
+        private bool _storyCompleted;
+
         public float MasterVolume => _masterVolume;
         public float MusicVolume => _musicVolume;
         public float SfxVolume => _sfxVolume;
         public float VoiceVolume => _voiceVolume;
+
+        public bool StoryDebtPaid => _storyDebtPaid;
+        public bool StoryCompleted => _storyCompleted;
+        public bool IsStoryFinished => _storyDebtPaid || _storyCompleted;
 
         public string SavePath => string.IsNullOrEmpty(_savePath) ? ResolveSavePath() : _savePath;
 
@@ -213,6 +226,7 @@ namespace StudioClock.Core
                     data.musicVolume,
                     data.sfxVolume,
                     data.voiceVolume);
+                RestoreStoryState(data.version, data.storyDebtPaid, data.storyCompleted);
                 RestorePendingReward(
                     data.pendingIdleSeconds,
                     data.pendingIdleGold,
@@ -299,6 +313,20 @@ namespace StudioClock.Core
             _seenDialogues.Clear();
         }
 
+        /// <summary>Records that the $20M debt was paid. The outro plays next.</summary>
+        public void MarkStoryDebtPaid()
+        {
+            _storyDebtPaid = true;
+            SaveGame();
+        }
+
+        /// <summary>Records that the completion panel was dismissed and endless mode began.</summary>
+        public void MarkStoryCompleted()
+        {
+            _storyCompleted = true;
+            SaveGame();
+        }
+
         /// <summary>
         /// Testing helper: removes the save file and forgets dialogue history.
         /// </summary>
@@ -327,6 +355,8 @@ namespace StudioClock.Core
             _pendingIdleSeconds = 0.0;
             _pendingIdleGold = 0.0;
             _pendingAwaySeconds = 0.0;
+            _storyDebtPaid = false;
+            _storyCompleted = false;
             OnPendingIdleRewardChanged?.Invoke();
 
             // A wiped save is a fresh game, so the calendar anchors to today again.
@@ -365,7 +395,9 @@ namespace StudioClock.Core
                     masterVolume = _masterVolume,
                     musicVolume = _musicVolume,
                     sfxVolume = _sfxVolume,
-                    voiceVolume = _voiceVolume
+                    voiceVolume = _voiceVolume,
+                    storyDebtPaid = _storyDebtPaid,
+                    storyCompleted = _storyCompleted
                 };
 
                 string path = SavePath;
@@ -468,6 +500,16 @@ namespace StudioClock.Core
             }
 
             SetAudioVolumes(master, music, sfx, voice);
+        }
+
+        /// <summary>
+        /// Saves before version 6 were written before the debt story existed, so both flags
+        /// stay false and the tracker appears as a fresh objective.
+        /// </summary>
+        private void RestoreStoryState(int version, bool debtPaid, bool completed)
+        {
+            _storyDebtPaid = version >= 6 && debtPaid;
+            _storyCompleted = version >= 6 && completed;
         }
 
         private void RestorePendingReward(double seconds, double gold, double awaySeconds)

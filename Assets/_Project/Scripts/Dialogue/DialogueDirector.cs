@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using StudioClock.Core;
@@ -22,6 +23,9 @@ namespace StudioClock.Dialogue
 
         public IReadOnlyList<DialogueSequenceSO> Sequences => _sequences;
         public bool IsPlaying => _activeSequence != null;
+
+        /// <summary>Raised when the last line is dismissed, before the next threshold check.</summary>
+        public event Action<DialogueSequenceSO> OnSequenceCompleted;
 
         private DialogueSequenceSO _activeSequence;
         private int _lineIndex;
@@ -107,7 +111,9 @@ namespace StudioClock.Dialogue
             DialogueSequenceSO opening = null;
             foreach (DialogueSequenceSO sequence in _sequences)
             {
-                if (sequence != null && (opening == null || sequence.TriggerCash < opening.TriggerCash))
+                if (sequence != null &&
+                    !sequence.PlaysOnlyWhenTriggered &&
+                    (opening == null || sequence.TriggerCash < opening.TriggerCash))
                 {
                     opening = sequence;
                 }
@@ -194,7 +200,10 @@ namespace StudioClock.Dialogue
 
             foreach (DialogueSequenceSO sequence in _sequences)
             {
-                if (sequence == null || sequence.TriggerCash > currentGold || IsSeen(sequence))
+                if (sequence == null ||
+                    sequence.PlaysOnlyWhenTriggered ||
+                    sequence.TriggerCash > currentGold ||
+                    IsSeen(sequence))
                 {
                     continue;
                 }
@@ -249,6 +258,7 @@ namespace StudioClock.Dialogue
             SetProgressionPaused(false);
 
             MarkSeen(finished);
+            OnSequenceCompleted?.Invoke(finished);
 
             // A save loaded far past several thresholds may owe more than one conversation.
             Evaluate();
