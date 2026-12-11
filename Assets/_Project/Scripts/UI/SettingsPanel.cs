@@ -125,8 +125,7 @@ namespace StudioClock.UI
             }
 
             bool backPressed =
-                (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) ||
-                Input.GetKeyDown(KeyCode.Escape);
+                Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
 
             if (!backPressed)
             {

@@ -20,6 +20,7 @@ namespace StudioClock.EditorTools
     {
         private const string ScenePath = "Assets/_Project/Scenes/MainScene.unity";
         private const string FontPath = "Assets/_Project/Font/W95F SDF.asset";
+        private const string GearSpritePath = "Assets/_Project/Art/Sprites/Gear.png";
         private const string OverlayName = "SettingsOverlay";
 
         private static readonly Color TextColor = new Color32(242, 244, 248, 255);
@@ -94,7 +95,7 @@ namespace StudioClock.EditorTools
                     UnityEngine.Object.DestroyImmediate(existingOverlay.gameObject);
                 }
 
-                Button openButton = BuildLauncher(hud);
+                Button openButton = BuildLauncher(hud, LoadOrCreateGearSprite());
                 SettingsPanel panel = BuildOverlay(uiRoot, font, out Button closeButton);
                 WirePanel(panel, openButton, closeButton);
 
@@ -118,7 +119,7 @@ namespace StudioClock.EditorTools
             }
         }
 
-        private static Button BuildLauncher(RectTransform hud)
+        private static Button BuildLauncher(RectTransform hud, Sprite gearSprite)
         {
             GameObject buttonObject = new GameObject(
                 "SettingsButton",
@@ -135,43 +136,123 @@ namespace StudioClock.EditorTools
             buttonRect.sizeDelta = new Vector2(112f, 112f);
 
             Image buttonImage = buttonObject.GetComponent<Image>();
-            buttonImage.color = GoldColor;
+            buttonImage.sprite = gearSprite;
+            buttonImage.color = Color.white;
+            buttonImage.preserveAspect = true;
+            buttonImage.raycastTarget = true;
 
             Button button = buttonObject.GetComponent<Button>();
             button.targetGraphic = buttonImage;
 
-            float[] lineY = { 28f, 0f, -28f };
-            float[] knobX = { 16f, -16f, 8f };
-            for (int index = 0; index < lineY.Length; index++)
+            // The chrono bank sits below the gear and its cash popups rise through this area.
+            // Drawing the gear first keeps those popups readable instead of clipped behind it.
+            Transform chronoBank = hud.Find("ChronoBank");
+            if (chronoBank != null)
             {
-                GameObject lineObject = new GameObject(
-                    $"Line{index}",
-                    typeof(RectTransform),
-                    typeof(Image));
-                lineObject.transform.SetParent(buttonObject.transform, false);
-                RectTransform lineRect = lineObject.GetComponent<RectTransform>();
-                lineRect.anchorMin = new Vector2(0.5f, 0.5f);
-                lineRect.anchorMax = new Vector2(0.5f, 0.5f);
-                lineRect.pivot = new Vector2(0.5f, 0.5f);
-                lineRect.anchoredPosition = new Vector2(0f, lineY[index]);
-                lineRect.sizeDelta = new Vector2(64f, 8f);
-                lineObject.GetComponent<Image>().color = DarkTextColor;
-
-                GameObject knobObject = new GameObject(
-                    $"Knob{index}",
-                    typeof(RectTransform),
-                    typeof(Image));
-                knobObject.transform.SetParent(buttonObject.transform, false);
-                RectTransform knobRect = knobObject.GetComponent<RectTransform>();
-                knobRect.anchorMin = new Vector2(0.5f, 0.5f);
-                knobRect.anchorMax = new Vector2(0.5f, 0.5f);
-                knobRect.pivot = new Vector2(0.5f, 0.5f);
-                knobRect.anchoredPosition = new Vector2(knobX[index], lineY[index]);
-                knobRect.sizeDelta = new Vector2(22f, 22f);
-                knobObject.GetComponent<Image>().color = DarkTextColor;
+                buttonObject.transform.SetSiblingIndex(chronoBank.GetSiblingIndex());
             }
 
             return button;
+        }
+
+        private static Sprite LoadOrCreateGearSprite()
+        {
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(GearSpritePath);
+            if (sprite != null)
+            {
+                return sprite;
+            }
+
+            const int size = 128;
+            const int samples = 4;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color32[] pixels = new Color32[size * size];
+            Color32 clear = new Color32(0, 0, 0, 0);
+            Color32 gold = new Color32(255, 200, 92, 255);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    int covered = 0;
+                    for (int sy = 0; sy < samples; sy++)
+                    {
+                        for (int sx = 0; sx < samples; sx++)
+                        {
+                            float dx = x + (sx + 0.5f) / samples - size * 0.5f;
+                            float dy = y + (sy + 0.5f) / samples - size * 0.5f;
+                            float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                            float angle = Mathf.Atan2(dy, dx);
+                            if (IsGearSolid(radius, angle))
+                            {
+                                covered++;
+                            }
+                        }
+                    }
+
+                    if (covered == 0)
+                    {
+                        pixels[y * size + x] = clear;
+                    }
+                    else
+                    {
+                        byte alpha = (byte)Mathf.RoundToInt(255f * covered / (samples * samples));
+                        pixels[y * size + x] = new Color32(gold.r, gold.g, gold.b, alpha);
+                    }
+                }
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            string directory = Path.GetDirectoryName(GearSpritePath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllBytes(GearSpritePath, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+
+            AssetDatabase.ImportAsset(GearSpritePath, ImportAssetOptions.ForceUpdate);
+            TextureImporter importer = AssetImporter.GetAtPath(GearSpritePath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.spritePixelsPerUnit = 100f;
+                importer.SaveAndReimport();
+            }
+
+            sprite = AssetDatabase.LoadAssetAtPath<Sprite>(GearSpritePath);
+            if (sprite == null)
+            {
+                throw new IOException($"Failed to import gear sprite at {GearSpritePath}.");
+            }
+
+            return sprite;
+        }
+
+        private static bool IsGearSolid(float radius, float angle)
+        {
+            const float holeRadius = 17f;
+            const float bodyRadius = 45f;
+            const float tipRadius = 62f;
+            const int teeth = 8;
+
+            if (radius < holeRadius || radius > tipRadius)
+            {
+                return false;
+            }
+
+            float sector = Mathf.PI * 2f / teeth;
+            float local = Mathf.Repeat(angle, sector) / sector;
+            bool inTooth = local > 0.28f && local < 0.72f;
+            return radius <= (inTooth ? tipRadius : bodyRadius);
         }
 
         private static SettingsPanel BuildOverlay(

@@ -223,6 +223,17 @@ namespace StudioClock.EditorTools
                           Mathf.Approximately(rect.anchorMax.x, 1f) &&
                           Mathf.Approximately(rect.anchorMin.y, 1f),
                         "SettingsButton is anchored top-right");
+
+                    Image launcherImage = launcher.GetComponent<Image>();
+                    Check(launcherImage != null && launcherImage.sprite != null,
+                        "SettingsButton uses the gear sprite");
+                    Check(launcherImage != null && launcherImage.color == Color.white,
+                        "Gear sprite is not tinted with a background colour");
+
+                    Transform chronoBank = hudObject.transform.Find("ChronoBank");
+                    Check(chronoBank != null &&
+                          launcher.GetSiblingIndex() < chronoBank.GetSiblingIndex(),
+                        "Gear renders behind chrono bank popups");
                 }
             }
 
