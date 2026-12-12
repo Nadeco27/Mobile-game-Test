@@ -1,4 +1,5 @@
 using DG.Tweening;
+using StudioClock.Audio;
 using StudioClock.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -57,6 +58,7 @@ namespace StudioClock.Clock
             }
 
             _economyManager.RegisterClockClick();
+            AudioManager.Play("clock_hit");
 
             if (_punchTarget == null)
             {

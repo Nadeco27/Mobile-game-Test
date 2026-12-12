@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StudioClock.Audio;
 using StudioClock.Core;
 using StudioClock.UI;
 using StudioClock.Upgrades;
@@ -73,6 +74,9 @@ namespace StudioClock.Dialogue
             }
 
             _saveSystem?.SaveGame();
+
+            // Rewards are already applied; the sting announces the panel that follows.
+            AudioManager.Play("gain_reward");
 
             if (_rewardPanel == null)
             {

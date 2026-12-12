@@ -1,4 +1,5 @@
 using DG.Tweening;
+using StudioClock.Audio;
 using StudioClock.Core;
 using StudioClock.Data;
 using StudioClock.Upgrades;
@@ -45,6 +46,7 @@ namespace StudioClock.UI
             {
                 _purchaseButton.onClick.RemoveListener(HandlePurchaseClicked);
                 _purchaseButton.onClick.AddListener(HandlePurchaseClicked);
+                ButtonClickSfxBinder.Attach(_purchaseButton);
             }
 
             Subscribe();
@@ -139,6 +141,8 @@ namespace StudioClock.UI
             {
                 return;
             }
+
+            AudioManager.Play("upgrade_purchase");
 
             if (_purchaseButton != null)
             {

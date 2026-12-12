@@ -1,5 +1,6 @@
 using System;
 using DG.Tweening;
+using StudioClock.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -78,6 +79,7 @@ namespace StudioClock.Dialogue
             _isSigned = false;
 
             ResetVisuals();
+            AudioManager.Play("paper_slide");
 
             // Start transparent but blocking; the first tween fades the backdrop in while the paper drops.
             _overlayGroup.alpha = 0f;
@@ -145,6 +147,7 @@ namespace StudioClock.Dialogue
             }
 
             _isSigned = true;
+            AudioManager.Play("sign_paper");
             if (_signButton != null)
             {
                 _signButton.interactable = false;

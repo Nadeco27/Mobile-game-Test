@@ -6613,6 +6613,7 @@ MonoBehaviour:
   _gameCalendar: {fileID: 187523123}
   _scheduler: {fileID: 645883739}
   _economyManager: {fileID: 1250189752}
+  _saveSystem: {fileID: 1250189754}
 --- !u!1 &828256962
 GameObject:
   m_ObjectHideFlags: 0
@@ -9280,6 +9281,7 @@ GameObject:
   - component: {fileID: 1250189754}
   - component: {fileID: 1250189756}
   - component: {fileID: 1250189757}
+  - component: {fileID: 1250189758}
   m_Layer: 0
   m_Name: GameManagers
   m_TagString: Untagged
@@ -9410,6 +9412,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Dialogue.PreDialogueSequenceDirector
   _sequences:
   - {fileID: 184836968}
+--- !u!114 &1250189758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1250189751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88b9a8254b28f5c42bd5d348a321f200, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Audio.ButtonClickSfxBinder
 --- !u!1 &1272479584
 GameObject:
   m_ObjectHideFlags: 0
@@ -10054,7 +10068,89 @@ MonoBehaviour:
   _musicGroup: {fileID: 8655130937937010400, guid: f3474f0962659fd47b966b904900d40e, type: 2}
   _sfxGroup: {fileID: 5407898778758065983, guid: f3474f0962659fd47b966b904900d40e, type: 2}
   _voiceGroup: {fileID: 7000000000000000001, guid: f3474f0962659fd47b966b904900d40e, type: 2}
-  _sounds: []
+  _sounds:
+  - _id: music
+    _clips:
+    - {fileID: 8300000, guid: 96fc97c851c1f5c4f95e25d31406e5a6, type: 3}
+    - {fileID: 8300000, guid: 144f9f49a7266cd44a9847c6bd64c1d9, type: 3}
+    _channel: 0
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: button_click
+    _clips:
+    - {fileID: 8300000, guid: efaa0e07498a914489de191c746cddab, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 1
+    _pitchRandomization: 0.5
+  - _id: clock_hit
+    _clips:
+    - {fileID: 8300000, guid: 23e55443378613d4281da085f3704c55, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 1
+    _pitchRandomization: 0.5
+  - _id: event_play
+    _clips:
+    - {fileID: 8300000, guid: 417be34b852af814c9a8401e1b676fed, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: gain_reward
+    _clips:
+    - {fileID: 8300000, guid: ec9ed2d999a7fc6499b3c07d7c58665b, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: paper_slide
+    _clips:
+    - {fileID: 8300000, guid: 9fd3893b6afd3364b97048688c89e07e, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: pickup_bank_reward
+    _clips:
+    - {fileID: 8300000, guid: a37a194eacfc3a449803d182ba97485c, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: reward_idle
+    _clips:
+    - {fileID: 8300000, guid: 44e67227665b0f8438539f9aac17798f, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: sign_paper
+    _clips:
+    - {fileID: 8300000, guid: f5c106607527c7244883d572b02ecaf8, type: 3}
+    _channel: 1
+    _volume: 1
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  - _id: upgrade_purchase
+    _clips:
+    - {fileID: 8300000, guid: 6be6d3b9a7a981e438be61aaad331c55, type: 3}
+    _channel: 1
+    _volume: 0.8
+    _loop: 0
+    _randomizePitch: 0
+    _pitchRandomization: 0
+  _autoPlayMusicId: music
   _sfxVoices: 8
   _voiceVoices: 4
 --- !u!4 &1319883543

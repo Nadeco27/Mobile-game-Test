@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using DG.Tweening;
+using StudioClock.Audio;
 using StudioClock.Calendar;
 using StudioClock.Core;
 using StudioClock.Dialogue;
@@ -414,6 +415,7 @@ namespace StudioClock.UI
 
             Button button = rowObject.GetComponent<Button>();
             button.targetGraphic = background;
+            ButtonClickSfxBinder.Attach(button);
             int capturedIndex = index;
             button.onClick.AddListener(() => SelectEntry(capturedIndex));
 

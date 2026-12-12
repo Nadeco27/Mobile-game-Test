@@ -25,12 +25,24 @@ namespace StudioClock.Audio
         [SerializeField, Range(0f, 1f)] private float _volume = 1f;
         [SerializeField] private bool _loop;
         [SerializeField] private bool _randomizePitch;
-        [SerializeField, Range(-1f, 1f)] private float _pitchRandomization;
+        [Tooltip("Pitch range: 0 = none, 0.5 = +/-0.5, 1 = +/-1.")]
+        [SerializeField, Range(0f, 1f)] private float _pitchRandomization;
 
         public string Id => _id;
         public SoundChannel Channel => _channel;
         public float Volume => _volume;
         public bool Loop => _loop;
+        public int ClipCount => _clips != null ? _clips.Count : 0;
+
+        public AudioClip GetClipAt(int index)
+        {
+            if (_clips == null || index < 0 || index >= _clips.Count)
+            {
+                return null;
+            }
+
+            return _clips[index];
+        }
 
         public AudioClip GetClip()
         {
@@ -50,7 +62,7 @@ namespace StudioClock.Audio
                 return 1f;
             }
 
-            float offset = UnityEngine.Random.Range(-1f, 1f) * Mathf.Abs(_pitchRandomization);
+            float offset = UnityEngine.Random.Range(-1f, 1f) * _pitchRandomization;
             return Mathf.Clamp(1f + offset, 0.1f, 3f);
         }
     }
@@ -76,6 +88,10 @@ namespace StudioClock.Audio
         [Header("Sounds")]
         [SerializeField] private List<SoundEntry> _sounds = new List<SoundEntry>();
 
+        [Header("Music")]
+        [Tooltip("Music entry played on launch. Clips play in list order, then repeat.")]
+        [SerializeField] private string _autoPlayMusicId = "music";
+
         [Header("Voices")]
         [SerializeField, Range(1, 16)] private int _sfxVoices = 8;
         [SerializeField, Range(1, 8)] private int _voiceVoices = 4;
@@ -87,6 +103,11 @@ namespace StudioClock.Audio
         private readonly HashSet<string> _missingReported = new HashSet<string>(StringComparer.Ordinal);
 
         private AudioSource _musicSource;
+        private readonly List<AudioClip> _musicQueue = new List<AudioClip>();
+        private SoundEntry _musicEntry;
+        private int _musicIndex;
+        private float _musicVolumeScale = 1f;
+        private bool _musicPlaylistActive;
         private AudioSource[] _sfxSources;
         private AudioSource[] _voiceSources;
         private int _nextSfx;
@@ -111,6 +132,26 @@ namespace StudioClock.Audio
             _instance = this;
             BuildLookup();
             BuildSources();
+        }
+
+        private void Start()
+        {
+            if (!string.IsNullOrEmpty(_autoPlayMusicId))
+            {
+                PlaySound(_autoPlayMusicId);
+            }
+        }
+
+        private void Update()
+        {
+            if (!_musicPlaylistActive || _musicSource == null ||
+                _musicSource.isPlaying || _musicQueue.Count == 0)
+            {
+                return;
+            }
+
+            _musicIndex = (_musicIndex + 1) % _musicQueue.Count;
+            PlayMusicClip();
         }
 
         private void OnDestroy()
@@ -142,16 +183,16 @@ namespace StudioClock.Audio
                 return false;
             }
 
+            if (entry.Channel == SoundChannel.Music)
+            {
+                return PlayMusic(entry, volumeScale);
+            }
+
             AudioClip clip = entry.GetClip();
             if (clip == null)
             {
                 Debug.LogWarning($"[AudioManager] Sound '{id}' has no clip assigned.", this);
                 return false;
-            }
-
-            if (entry.Channel == SoundChannel.Music)
-            {
-                return PlayMusic(entry, clip, volumeScale);
             }
 
             AudioSource source = TakeSource(entry.Channel);
@@ -173,6 +214,11 @@ namespace StudioClock.Audio
 
         public void StopMusic()
         {
+            _musicPlaylistActive = false;
+            _musicQueue.Clear();
+            _musicEntry = null;
+            _musicIndex = 0;
+
             if (_musicSource != null)
             {
                 _musicSource.Stop();
@@ -218,26 +264,58 @@ namespace StudioClock.Audio
             SetMixerVolume(VoiceParameter, _voiceVolume);
         }
 
-        private bool PlayMusic(SoundEntry entry, AudioClip clip, float volumeScale)
+        private bool PlayMusic(SoundEntry entry, float volumeScale)
         {
-            if (_musicSource == null)
+            if (_musicSource == null || entry.ClipCount == 0)
             {
                 return false;
             }
 
-            if (_musicSource.isPlaying && _musicSource.clip == clip)
+            if (_musicPlaylistActive && _musicEntry == entry && _musicSource.isPlaying)
             {
                 return true;
             }
 
+            _musicQueue.Clear();
+            for (int index = 0; index < entry.ClipCount; index++)
+            {
+                AudioClip clip = entry.GetClipAt(index);
+                if (clip != null)
+                {
+                    _musicQueue.Add(clip);
+                }
+            }
+
+            if (_musicQueue.Count == 0)
+            {
+                return false;
+            }
+
+            _musicEntry = entry;
+            _musicIndex = 0;
+            _musicVolumeScale = volumeScale;
+            PlayMusicClip();
+            return true;
+        }
+
+        private void PlayMusicClip()
+        {
+            if (_musicSource == null || _musicQueue.Count == 0)
+            {
+                return;
+            }
+
             _musicSource.Stop();
             _musicSource.outputAudioMixerGroup = _musicGroup;
-            _musicSource.clip = clip;
-            _musicSource.loop = true;
-            _musicSource.pitch = entry.ResolvePitch();
-            _musicSource.volume = ResolveVolume(entry, volumeScale);
+            _musicSource.clip = _musicQueue[_musicIndex];
+            // A single-track entry keeps a seamless engine loop; playlists advance in Update.
+            _musicSource.loop = _musicQueue.Count == 1;
+            _musicSource.pitch = _musicEntry != null ? _musicEntry.ResolvePitch() : 1f;
+            _musicSource.volume = _musicEntry != null
+                ? ResolveVolume(_musicEntry, _musicVolumeScale)
+                : 1f;
             _musicSource.Play();
-            return true;
+            _musicPlaylistActive = true;
         }
 
         private void BuildLookup()

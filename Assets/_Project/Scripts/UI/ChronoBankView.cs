@@ -1,4 +1,5 @@
 using DG.Tweening;
+using StudioClock.Audio;
 using StudioClock.Core;
 using TMPro;
 using UnityEngine;
@@ -77,6 +78,8 @@ namespace StudioClock.UI
             {
                 return;
             }
+
+            AudioManager.Play("pickup_bank_reward");
 
             if (_notificationBadge != null)
             {

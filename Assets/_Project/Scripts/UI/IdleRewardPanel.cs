@@ -1,6 +1,7 @@
 using System;
 using DG.Tweening;
 using EasyTextEffects;
+using StudioClock.Audio;
 using StudioClock.Core;
 using TMPro;
 using UnityEngine;
@@ -208,6 +209,7 @@ namespace StudioClock.UI
             }
 
             SpawnConfetti();
+            AudioManager.Play("reward_idle");
 
             _panelSequence?.Kill();
             _panelSequence = DOTween.Sequence().SetUpdate(true);

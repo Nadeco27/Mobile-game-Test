@@ -343,14 +343,49 @@ namespace StudioClock.EditorTools
                 ?.GetCustomAttributes(typeof(RangeAttribute), false)
                 .OfType<RangeAttribute>()
                 .FirstOrDefault();
-            Check(pitchRange != null && Mathf.Approximately(pitchRange.min, -1f) &&
+            Check(pitchRange != null && Mathf.Approximately(pitchRange.min, 0f) &&
                   Mathf.Approximately(pitchRange.max, 1f),
-                "Pitch randomizer slider spans -1..1");
+                "Pitch randomizer slider spans 0..1");
+
+            SoundEntry half = new SoundEntry();
+            SetPitchFields(half, true, 0.5f);
+            bool halfInRange = true;
+            for (int index = 0; index < 128; index++)
+            {
+                float pitch = half.ResolvePitch();
+                halfInRange &= pitch >= 0.5f - 0.0001f && pitch <= 1.5f + 0.0001f;
+            }
+
+            Check(halfInRange, "Pitch 0.5 means -0.5 to +0.5 semitone-free variation");
+
+            SoundEntry none = new SoundEntry();
+            SetPitchFields(none, true, 0f);
+            bool noneStable = true;
+            for (int index = 0; index < 32; index++)
+            {
+                noneStable &= Mathf.Approximately(none.ResolvePitch(), 1f);
+            }
+
+            Check(noneStable, "Pitch 0 means no variation");
 
             Check(typeof(AudioManager).GetMethod(
                     "Play",
                     System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static) != null,
                 "AudioManager.Play(string) one-line API exists");
+        }
+
+        private static void SetPitchFields(SoundEntry entry, bool randomize, float range)
+        {
+            System.Reflection.FieldInfo randomizeField = typeof(SoundEntry).GetField(
+                "_randomizePitch",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance);
+            System.Reflection.FieldInfo rangeField = typeof(SoundEntry).GetField(
+                "_pitchRandomization",
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance);
+            randomizeField?.SetValue(entry, randomize);
+            rangeField?.SetValue(entry, range);
         }
 
         private static void ValidatePauseApi()

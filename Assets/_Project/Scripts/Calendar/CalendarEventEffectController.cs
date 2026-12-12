@@ -1,4 +1,5 @@
 using System;
+using StudioClock.Audio;
 using StudioClock.Core;
 using UnityEngine;
 
@@ -13,8 +14,10 @@ namespace StudioClock.Calendar
         [SerializeField] private GameCalendar _gameCalendar;
         [SerializeField] private CalendarScheduler _scheduler;
         [SerializeField] private ClockEconomyManager _economyManager;
+        [SerializeField] private SaveSystem _saveSystem;
 
         private CalendarEventDefinitionSO _activeEvent;
+        private bool _canPlayEventSound;
 
         public CalendarEventDefinitionSO ActiveEvent => _activeEvent;
 
@@ -32,6 +35,21 @@ namespace StudioClock.Calendar
                 _scheduler.OnScheduleChanged += Refresh;
             }
 
+            if (_saveSystem == null)
+            {
+                _saveSystem = FindFirstObjectByType<SaveSystem>(FindObjectsInactive.Include);
+            }
+
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnLoadCompleted += HandleLoadCompleted;
+            }
+            else
+            {
+                // No save system in this setup: allow event stings right away.
+                _canPlayEventSound = true;
+            }
+
             Refresh();
         }
 
@@ -45,6 +63,11 @@ namespace StudioClock.Calendar
             if (_scheduler != null)
             {
                 _scheduler.OnScheduleChanged -= Refresh;
+            }
+
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnLoadCompleted -= HandleLoadCompleted;
             }
         }
 
@@ -75,6 +98,12 @@ namespace StudioClock.Calendar
 
             if (changed)
             {
+                // Silent during load: only events that start after the save is ready announce.
+                if (next != null && _canPlayEventSound)
+                {
+                    AudioManager.Play("event_play");
+                }
+
                 OnActiveEventChanged?.Invoke(next);
             }
         }
@@ -170,6 +199,11 @@ namespace StudioClock.Calendar
             }
 
             return modifiers;
+        }
+
+        private void HandleLoadCompleted()
+        {
+            _canPlayEventSound = true;
         }
 
         private void HandleDayRolled(long dayIndex, DateTime date)
