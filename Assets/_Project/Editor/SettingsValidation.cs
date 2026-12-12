@@ -166,11 +166,11 @@ namespace StudioClock.EditorTools
 
             SaveData data = new SaveData();
             Check(data.version == 7, "SaveData version is 7");
-            Check(Mathf.Approximately(data.masterVolume, 1f) &&
-                  Mathf.Approximately(data.musicVolume, 1f) &&
-                  Mathf.Approximately(data.sfxVolume, 1f) &&
-                  Mathf.Approximately(data.voiceVolume, 1f),
-                "SaveData defaults every volume to 1");
+            Check(Mathf.Approximately(data.masterVolume, 0.5f) &&
+                  Mathf.Approximately(data.musicVolume, 0.5f) &&
+                  Mathf.Approximately(data.sfxVolume, 0.5f) &&
+                  Mathf.Approximately(data.voiceVolume, 0.5f),
+                "SaveData defaults every volume to half");
 
             string json = JsonUtility.ToJson(new SaveData
             {

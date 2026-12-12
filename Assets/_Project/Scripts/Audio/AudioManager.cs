@@ -113,10 +113,10 @@ namespace StudioClock.Audio
         private int _nextSfx;
         private int _nextVoice;
 
-        private float _masterVolume = 1f;
-        private float _musicVolume = 1f;
-        private float _sfxVolume = 1f;
-        private float _voiceVolume = 1f;
+        private float _masterVolume = 0.5f;
+        private float _musicVolume = 0.5f;
+        private float _sfxVolume = 0.5f;
+        private float _voiceVolume = 0.5f;
 
         public static AudioManager Instance => _instance;
         public IReadOnlyList<SoundEntry> Sounds => _sounds;
@@ -132,6 +132,9 @@ namespace StudioClock.Audio
             _instance = this;
             BuildLookup();
             BuildSources();
+
+            // Mixer defaults are 0 dB; trim to the half-volume defaults before anything plays.
+            ApplyVolumes(_masterVolume, _musicVolume, _sfxVolume, _voiceVolume);
         }
 
         private void Start()

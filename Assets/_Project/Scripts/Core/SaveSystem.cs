@@ -40,11 +40,11 @@ namespace StudioClock.Core
         /// <summary>Wall clock of the last roll attempt, so offline catch-up knows what it missed.</summary>
         public string lastEventRollTimestampUtc;
 
-        /// <summary>Mixer levels, saved from version 5. Older saves migrate to full volume.</summary>
-        public float masterVolume = 1f;
-        public float musicVolume = 1f;
-        public float sfxVolume = 1f;
-        public float voiceVolume = 1f;
+        /// <summary>Mixer levels, saved from version 5. Older saves migrate to half volume.</summary>
+        public float masterVolume = 0.5f;
+        public float musicVolume = 0.5f;
+        public float sfxVolume = 0.5f;
+        public float voiceVolume = 0.5f;
 
         /// <summary>True once the $20M debt is paid. The tracker stays hidden from then on.</summary>
         public bool storyDebtPaid;
@@ -90,10 +90,11 @@ namespace StudioClock.Core
         private double _pendingIdleGold;
         private double _pendingAwaySeconds;
 
-        private float _masterVolume = 1f;
-        private float _musicVolume = 1f;
-        private float _sfxVolume = 1f;
-        private float _voiceVolume = 1f;
+        // Fresh installs open at half volume so the first launch is never startling.
+        private float _masterVolume = 0.5f;
+        private float _musicVolume = 0.5f;
+        private float _sfxVolume = 0.5f;
+        private float _voiceVolume = 0.5f;
 
         private bool _storyDebtPaid;
         private bool _storyCompleted;
@@ -194,6 +195,11 @@ namespace StudioClock.Core
             _musicVolume = Mathf.Clamp01(music);
             _sfxVolume = Mathf.Clamp01(sfx);
             _voiceVolume = Mathf.Clamp01(voice);
+            ApplyAudioVolumes();
+        }
+
+        private void ApplyAudioVolumes()
+        {
             _audioManager?.ApplyVolumes(_masterVolume, _musicVolume, _sfxVolume, _voiceVolume);
         }
 
@@ -210,6 +216,8 @@ namespace StudioClock.Core
             if (!File.Exists(path))
             {
                 Debug.Log("[SaveSystem] No save file yet, starting fresh.");
+                // No saved mix yet: push the half-volume defaults so launch is quiet.
+                ApplyAudioVolumes();
                 OnLoadCompleted?.Invoke();
                 return;
             }
@@ -221,6 +229,7 @@ namespace StudioClock.Core
                 if (data == null)
                 {
                     Debug.LogWarning("[SaveSystem] Save file is empty or unreadable; ignoring it.");
+                    ApplyAudioVolumes();
                     OnLoadCompleted?.Invoke();
                     return;
                 }
@@ -521,13 +530,13 @@ namespace StudioClock.Core
         }
 
         /// <summary>
-        /// Older saves pre-date the mixer, so they open at full volume instead of silence.
+        /// Saves older than the mixer open at half volume, matching a fresh install.
         /// </summary>
         private void RestoreAudioVolumes(int version, float master, float music, float sfx, float voice)
         {
             if (version < 5)
             {
-                SetAudioVolumes(1f, 1f, 1f, 1f);
+                SetAudioVolumes(0.5f, 0.5f, 0.5f, 0.5f);
                 return;
             }
 
