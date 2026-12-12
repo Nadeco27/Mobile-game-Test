@@ -79,6 +79,31 @@ namespace StudioClock.Audio
         private const string VoiceParameter = "VoiceVolume";
         private const float MuteDecibels = -80f;
 
+        // Measured with ffmpeg (RMS/peak) and rebalanced so no shipped clip sits far from the mix:
+        // music was ~7 dB hotter than the UI clicks and plays continuously, while the paper and
+        // signature clips were 14-24 dB below everything else. Positive offsets are applied to the
+        // sample data because AudioSource.volume cannot exceed 1; the peaks leave headroom for it.
+        private static readonly Dictionary<string, float> MixOffsetsDb =
+            new Dictionary<string, float>(StringComparer.Ordinal)
+            {
+                { "music", -7f },
+                { "button_click", 0f },
+                { "clock_hit", -3f },
+                { "event_play", 1.5f },
+                { "gain_reward", -2f },
+                { "paper_slide", 14f },
+                { "pickup_bank_reward", -1.5f },
+                { "reward_idle", 0f },
+                { "sign_paper", 24f },
+                { "upgrade_purchase", 0f }
+            };
+
+        private static readonly Dictionary<string, float> MixGains =
+            new Dictionary<string, float>(StringComparer.Ordinal);
+
+        private readonly Dictionary<AudioClip, AudioClip> _boostedClips =
+            new Dictionary<AudioClip, AudioClip>();
+
         [Header("Mixer")]
         [SerializeField] private AudioMixer _mixer;
         [SerializeField] private AudioMixerGroup _musicGroup;
@@ -159,6 +184,16 @@ namespace StudioClock.Audio
 
         private void OnDestroy()
         {
+            foreach (AudioClip copy in _boostedClips.Values)
+            {
+                if (copy != null)
+                {
+                    Destroy(copy);
+                }
+            }
+
+            _boostedClips.Clear();
+
             if (_instance == this)
             {
                 _instance = null;
@@ -191,7 +226,7 @@ namespace StudioClock.Audio
                 return PlayMusic(entry, volumeScale);
             }
 
-            AudioClip clip = entry.GetClip();
+            AudioClip clip = GetPlayableClip(entry);
             if (clip == null)
             {
                 Debug.LogWarning($"[AudioManager] Sound '{id}' has no clip assigned.", this);
@@ -398,7 +433,82 @@ namespace StudioClock.Audio
             float channelScale = _mixer != null
                 ? 1f
                 : _masterVolume * GetChannelVolume(entry.Channel);
-            return Mathf.Clamp01(entry.Volume * Mathf.Clamp01(volumeScale) * channelScale);
+            return Mathf.Clamp01(
+                entry.Volume * Mathf.Clamp01(volumeScale) * channelScale * GetMixGain(entry.Id));
+        }
+
+        /// <summary>
+        /// Linear trim for the attenuation side of the mix. Clips with a positive offset are
+        /// boosted in <see cref="GetPlayableClip"/> instead, since volume stops at 1.
+        /// </summary>
+        private static float GetMixGain(string id)
+        {
+            float offset = GetMixOffsetDb(id);
+            if (offset >= 0f)
+            {
+                return 1f;
+            }
+
+            if (MixGains.TryGetValue(id, out float cached))
+            {
+                return cached;
+            }
+
+            float gain = Mathf.Pow(10f, offset / 20f);
+            MixGains[id] = gain;
+            return gain;
+        }
+
+        private static float GetMixOffsetDb(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return 0f;
+            }
+
+            return MixOffsetsDb.TryGetValue(id, out float decibels) ? decibels : 0f;
+        }
+
+        /// <summary>
+        /// Returns the authored clip, or a one-time boosted copy for entries the mix has to lift
+        /// above unity. Copies live for the manager's lifetime and are released in OnDestroy.
+        /// </summary>
+        private AudioClip GetPlayableClip(SoundEntry entry)
+        {
+            AudioClip clip = entry.GetClip();
+            float offset = GetMixOffsetDb(entry.Id);
+            if (clip == null || offset <= 0f)
+            {
+                return clip;
+            }
+
+            if (_boostedClips.TryGetValue(clip, out AudioClip boosted))
+            {
+                return boosted;
+            }
+
+            float[] samples = new float[clip.samples * clip.channels];
+            if (!clip.GetData(samples, 0))
+            {
+                // Compressed or streaming clips cannot be rewritten; play the original.
+                return clip;
+            }
+
+            float gain = Mathf.Pow(10f, offset / 20f);
+            for (int index = 0; index < samples.Length; index++)
+            {
+                samples[index] = Mathf.Clamp(samples[index] * gain, -1f, 1f);
+            }
+
+            AudioClip copy = AudioClip.Create(
+                clip.name + " (mix)",
+                clip.samples,
+                clip.channels,
+                clip.frequency,
+                false);
+            copy.SetData(samples, 0);
+            _boostedClips[clip] = copy;
+            return copy;
         }
 
         private float GetChannelVolume(SoundChannel channel)
