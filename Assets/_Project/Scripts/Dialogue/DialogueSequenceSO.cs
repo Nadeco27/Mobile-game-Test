@@ -33,9 +33,29 @@ namespace StudioClock.Dialogue
         [SerializeField] private bool _playsOnlyWhenTriggered;
         [SerializeField] private List<DialogueLine> _lines = new List<DialogueLine>();
 
+        /// <summary>Rewards granted once the last line closes. Empty means no reward panel.</summary>
+        [SerializeField] private List<DialogueReward> _rewards = new List<DialogueReward>();
+
         public string DialogueId => _dialogueId;
         public double TriggerCash => _triggerCash;
         public bool PlaysOnlyWhenTriggered => _playsOnlyWhenTriggered;
         public IReadOnlyList<DialogueLine> Lines => _lines;
+        public IReadOnlyList<DialogueReward> Rewards => _rewards ??= new List<DialogueReward>();
+
+        public bool HasRewards
+        {
+            get
+            {
+                foreach (DialogueReward reward in Rewards)
+                {
+                    if (reward != null && reward.IsConfigured)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
     }
 }

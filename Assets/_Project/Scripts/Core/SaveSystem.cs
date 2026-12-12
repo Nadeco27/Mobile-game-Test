@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using StudioClock.Calendar;
+using StudioClock.Dialogue;
 using StudioClock.Upgrades;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace StudioClock.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int version = 6;
+        public int version = 7;
         public double totalSeconds;
         public double currentGold;
         public List<UpgradeLevelEntry> upgrades = new List<UpgradeLevelEntry>();
@@ -50,6 +51,9 @@ namespace StudioClock.Core
 
         /// <summary>True after the completion panel is dismissed. Endless mode is active.</summary>
         public bool storyCompleted;
+
+        /// <summary>Stable keys for features unlocked by dialogue rewards.</summary>
+        public List<string> unlockedFeatures = new List<string>();
     }
 
     /// <summary>
@@ -58,8 +62,11 @@ namespace StudioClock.Core
     /// </summary>
     public sealed class SaveSystem : MonoBehaviour
     {
-        private const int CurrentVersion = 6;
+        private const int CurrentVersion = 7;
         private const string DefaultFileName = "clockidle_save.json";
+
+        // The first dialogue after the intro owns the calendar unlock reward.
+        private const string FeatureMigrationDialogueId = "cash_10k";
 
         // A reward shorter than this stays parked instead of flashing a 00:00 panel.
         private const double MinimumVisibleIdleSeconds = 1.0;
@@ -74,6 +81,7 @@ namespace StudioClock.Core
         [SerializeField] private string _saveFilePathOverride;
 
         private readonly HashSet<string> _seenDialogues = new HashSet<string>();
+        private readonly HashSet<string> _unlockedFeatures = new HashSet<string>();
 
         private float _saveTimer;
         private string _savePath;
@@ -111,6 +119,9 @@ namespace StudioClock.Core
 
         /// <summary>Raised when a reward is parked or claimed.</summary>
         public event Action OnPendingIdleRewardChanged;
+
+        /// <summary>Raised when a dialogue reward unlocks a feature.</summary>
+        public event Action OnFeaturesChanged;
 
         private void Awake()
         {
@@ -217,6 +228,7 @@ namespace StudioClock.Core
                 // Seen ids must land before RestoreState: restoring gold fires the director's
                 // threshold check, which would otherwise replay an already-finished opening.
                 RestoreSeenDialogues(data.seenDialogues);
+                RestoreFeatureUnlocks(data.unlockedFeatures, data.version, data.seenDialogues);
                 RestoreCalendar(data.startDateLocal);
                 _economyManager.RestoreState(data.totalSeconds, data.currentGold);
                 _upgradeManager.RestoreLevels(data.upgrades);
@@ -313,6 +325,23 @@ namespace StudioClock.Core
             _seenDialogues.Clear();
         }
 
+        /// <summary>True once a dialogue reward has unlocked the feature.</summary>
+        public bool IsFeatureUnlocked(FeatureUnlock feature)
+        {
+            return _unlockedFeatures.Contains(FeatureUnlockKeys.ToKey(feature));
+        }
+
+        /// <summary>
+        /// Applies a feature unlock. The caller saves once after the whole reward batch lands.
+        /// </summary>
+        public void MarkFeatureUnlocked(FeatureUnlock feature)
+        {
+            if (_unlockedFeatures.Add(FeatureUnlockKeys.ToKey(feature)))
+            {
+                OnFeaturesChanged?.Invoke();
+            }
+        }
+
         /// <summary>Records that the $20M debt was paid. The outro plays next.</summary>
         public void MarkStoryDebtPaid()
         {
@@ -352,6 +381,8 @@ namespace StudioClock.Core
             }
 
             ClearSeenDialogues();
+            _unlockedFeatures.Clear();
+            OnFeaturesChanged?.Invoke();
             _pendingIdleSeconds = 0.0;
             _pendingIdleGold = 0.0;
             _pendingAwaySeconds = 0.0;
@@ -397,7 +428,8 @@ namespace StudioClock.Core
                     sfxVolume = _sfxVolume,
                     voiceVolume = _voiceVolume,
                     storyDebtPaid = _storyDebtPaid,
-                    storyCompleted = _storyCompleted
+                    storyCompleted = _storyCompleted,
+                    unlockedFeatures = new List<string>(_unlockedFeatures)
                 };
 
                 string path = SavePath;
@@ -510,6 +542,39 @@ namespace StudioClock.Core
         {
             _storyDebtPaid = version >= 6 && debtPaid;
             _storyCompleted = version >= 6 && completed;
+        }
+
+        /// <summary>
+        /// Saves before version 7 had no feature unlocks. If the first post-intro dialogue was
+        /// already played, keep the calendar available instead of permanently locking old saves.
+        /// </summary>
+        private void RestoreFeatureUnlocks(
+            List<string> unlockedFeatures,
+            int version,
+            List<string> seenDialogues)
+        {
+            _unlockedFeatures.Clear();
+
+            if (version >= 7)
+            {
+                if (unlockedFeatures != null)
+                {
+                    foreach (string feature in unlockedFeatures)
+                    {
+                        if (!string.IsNullOrEmpty(feature))
+                        {
+                            _unlockedFeatures.Add(feature);
+                        }
+                    }
+                }
+            }
+            else if (seenDialogues != null &&
+                     seenDialogues.Contains(FeatureMigrationDialogueId))
+            {
+                _unlockedFeatures.Add(FeatureUnlockKeys.EventsCalendar);
+            }
+
+            OnFeaturesChanged?.Invoke();
         }
 
         private void RestorePendingReward(double seconds, double gold, double awaySeconds)

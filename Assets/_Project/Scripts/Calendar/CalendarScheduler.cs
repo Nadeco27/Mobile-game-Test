@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using StudioClock.Core;
+using StudioClock.Dialogue;
 using StudioClock.Upgrades;
 using UnityEngine;
 
@@ -27,6 +29,7 @@ namespace StudioClock.Calendar
         [SerializeField] private GameCalendar _gameCalendar;
         [SerializeField] private CalendarEventCatalogSO _catalog;
         [SerializeField] private UpgradeManager _upgradeManager;
+        [SerializeField] private SaveSystem _saveSystem;
 
         [Header("Rolling")]
         [SerializeField] private bool _isSchedulingEnabled = true;
@@ -64,6 +67,13 @@ namespace StudioClock.Calendar
             0.0,
             100.0);
 
+        /// <summary>Events do not roll until a dialogue reward unlocks the calendar.</summary>
+        private bool IsFeatureLocked()
+        {
+            return _saveSystem != null &&
+                   !_saveSystem.IsFeatureUnlocked(FeatureUnlock.EventsCalendar);
+        }
+
         /// <summary>Days of future schedule the calendar may reveal at the current speed.</summary>
         public int ForecastDays => ResolveForecastDays(
             _gameCalendar != null ? _gameCalendar.MeasuredSecondsPerSecond : 0.0,
@@ -74,6 +84,11 @@ namespace StudioClock.Calendar
 
         private void Awake()
         {
+            if (_saveSystem == null)
+            {
+                _saveSystem = FindFirstObjectByType<SaveSystem>(FindObjectsInactive.Include);
+            }
+
             _lastRollUtc = DateTime.UtcNow;
         }
 
@@ -125,6 +140,13 @@ namespace StudioClock.Calendar
         /// </summary>
         public int Tick(DateTime nowUtc)
         {
+            if (IsFeatureLocked())
+            {
+                // Keep the roll cursor current so unlocking never replays the locked period.
+                _lastRollUtc = nowUtc;
+                return 0;
+            }
+
             if (!_isSchedulingEnabled || _catalog == null)
             {
                 return 0;
@@ -170,6 +192,12 @@ namespace StudioClock.Calendar
         /// </summary>
         public int CatchUpOffline(DateTime nowUtc)
         {
+            if (IsFeatureLocked())
+            {
+                _lastRollUtc = nowUtc;
+                return 0;
+            }
+
             if (!_isSchedulingEnabled || _catalog == null)
             {
                 return 0;
@@ -208,7 +236,7 @@ namespace StudioClock.Calendar
         public bool TryScheduleRandomEvent(out long dayIndex)
         {
             dayIndex = CurrentDayIndex;
-            if (_catalog == null || _catalog.TotalWeight <= 0)
+            if (IsFeatureLocked() || _catalog == null || _catalog.TotalWeight <= 0)
             {
                 return false;
             }
@@ -311,7 +339,9 @@ namespace StudioClock.Calendar
         {
             _schedule.Clear();
 
-            if (scheduledEvents != null)
+            // A locked calendar keeps its roll cursor but drops events saved before the lock:
+            // the launcher is hidden, so stale entries would only feed the economy unseen.
+            if (!IsFeatureLocked() && scheduledEvents != null)
             {
                 foreach (ScheduledCalendarEvent scheduled in scheduledEvents)
                 {

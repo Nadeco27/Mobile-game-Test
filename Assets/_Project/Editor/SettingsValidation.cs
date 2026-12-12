@@ -165,7 +165,7 @@ namespace StudioClock.EditorTools
             }
 
             SaveData data = new SaveData();
-            Check(data.version == 6, "SaveData version is 6");
+            Check(data.version == 7, "SaveData version is 7");
             Check(Mathf.Approximately(data.masterVolume, 1f) &&
                   Mathf.Approximately(data.musicVolume, 1f) &&
                   Mathf.Approximately(data.sfxVolume, 1f) &&

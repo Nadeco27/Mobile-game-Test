@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using DG.Tweening;
 using StudioClock.Calendar;
+using StudioClock.Core;
+using StudioClock.Dialogue;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -49,6 +51,7 @@ namespace StudioClock.UI
 
         [SerializeField] private GameCalendar _gameCalendar;
         [SerializeField] private CalendarScheduler _scheduler;
+        [SerializeField] private SaveSystem _saveSystem;
 
         [Header("Launcher")]
         [SerializeField] private Button _openButton;
@@ -78,11 +81,19 @@ namespace StudioClock.UI
         private readonly List<Image> _rowBackgrounds = new List<Image>();
         private Tween _fadeTween;
         private bool _isOpen;
+        private bool _isFeatureLocked;
+        private CanvasGroup _launcherCanvasGroup;
 
         public bool IsOpen => _isOpen;
+        public bool IsFeatureLocked => _isFeatureLocked;
 
         private void Awake()
         {
+            if (_saveSystem == null)
+            {
+                _saveSystem = FindFirstObjectByType<SaveSystem>(FindObjectsInactive.Include);
+            }
+
             if (_panelCanvasGroup != null)
             {
                 _panelCanvasGroup.alpha = 0f;
@@ -91,6 +102,8 @@ namespace StudioClock.UI
             }
 
             ResolveLauncherTexts();
+            ResolveLauncherCanvasGroup();
+            ApplyFeatureLock();
             UpdateButtonDate();
         }
 
@@ -119,6 +132,12 @@ namespace StudioClock.UI
                 _scheduler.OnEventScheduled += HandleEventScheduled;
             }
 
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnFeaturesChanged += ApplyFeatureLock;
+                _saveSystem.OnLoadCompleted += ApplyFeatureLock;
+            }
+
             UpdateButtonDate();
         }
 
@@ -144,6 +163,12 @@ namespace StudioClock.UI
                 _scheduler.OnScheduleChanged -= HandleScheduleChanged;
                 _scheduler.OnEventScheduled -= HandleEventScheduled;
             }
+
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnFeaturesChanged -= ApplyFeatureLock;
+                _saveSystem.OnLoadCompleted -= ApplyFeatureLock;
+            }
         }
 
         private void OnDestroy()
@@ -165,12 +190,50 @@ namespace StudioClock.UI
 
         private void HandleOpenButtonClicked()
         {
+            if (_isFeatureLocked)
+            {
+                return;
+            }
+
             if (_notificationBadge != null)
             {
                 _notificationBadge.SetVisible(false);
             }
 
             Toggle();
+        }
+
+        /// <summary>
+        /// Calendar is a dialogue reward. Locked launcher stays visible but dim and inert so the
+        /// player can see the feature exists before the unlock lands.
+        /// </summary>
+        private void ApplyFeatureLock()
+        {
+            _isFeatureLocked = _saveSystem != null &&
+                               !_saveSystem.IsFeatureUnlocked(FeatureUnlock.EventsCalendar);
+
+            if (_openButton != null)
+            {
+                _openButton.interactable = !_isFeatureLocked;
+            }
+
+            if (_launcherCanvasGroup != null)
+            {
+                _launcherCanvasGroup.alpha = _isFeatureLocked ? 0.4f : 1f;
+            }
+
+            if (_isFeatureLocked)
+            {
+                if (_isOpen)
+                {
+                    Close();
+                }
+
+                if (_notificationBadge != null)
+                {
+                    _notificationBadge.SetVisible(false);
+                }
+            }
         }
 
         private void HandleEventScheduled()
@@ -531,6 +594,20 @@ namespace StudioClock.UI
         public static string FormatMonth(DateTime date)
         {
             return date.ToString("MMM", CultureInfo.InvariantCulture).ToUpperInvariant();
+        }
+
+        private void ResolveLauncherCanvasGroup()
+        {
+            if (_openButton == null)
+            {
+                return;
+            }
+
+            _launcherCanvasGroup = _openButton.GetComponent<CanvasGroup>();
+            if (_launcherCanvasGroup == null)
+            {
+                _launcherCanvasGroup = _openButton.gameObject.AddComponent<CanvasGroup>();
+            }
         }
 
         private void ResolveLauncherTexts()

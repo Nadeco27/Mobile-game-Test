@@ -171,6 +171,7 @@ namespace StudioClock.UI
 
             int level = _upgradeManager.GetLevel(_definition);
             bool isMaxLevel = _definition.IsMaxLevel(level);
+            bool isLocked = _upgradeManager.IsUpgradeLocked(_definition);
             double effect = _definition.GetEffectAtLevel(level);
             double nextCost = _definition.GetCostAtLevel(level);
 
@@ -202,18 +203,20 @@ namespace StudioClock.UI
                 string cashIcon = _costText.spriteAsset != null ? CashIconTag + " " : string.Empty;
                 _costText.text = isMaxLevel
                     ? "MAX"
-                    : $"{cashIcon}{NumberFormatter.FormatCompact(nextCost)}";
+                    : isLocked
+                        ? "LOCKED"
+                        : $"{cashIcon}{NumberFormatter.FormatCompact(nextCost)}";
             }
 
             if (_purchaseButton != null)
             {
                 bool canAfford = _economyManager.CurrentGold >= nextCost;
-                _purchaseButton.interactable = !isMaxLevel && canAfford;
+                _purchaseButton.interactable = !isLocked && !isMaxLevel && canAfford;
 
                 if (_notificationBadge != null)
                 {
                     // Only a never-bought upgrade the player can pay for right now gets a dot.
-                    _notificationBadge.SetVisible(level == 0 && !isMaxLevel && canAfford);
+                    _notificationBadge.SetVisible(!isLocked && level == 0 && !isMaxLevel && canAfford);
                 }
             }
 
@@ -224,9 +227,12 @@ namespace StudioClock.UI
                     _iconImage.sprite = _definition.Icon;
                 }
 
-                _iconImage.color = _definition.Icon != null
+                Color iconColor = _definition.Icon != null
                     ? Color.white
                     : GetTypeColor(_definition.UpgradeType);
+                _iconImage.color = isLocked
+                    ? new Color(iconColor.r, iconColor.g, iconColor.b, 0.35f)
+                    : iconColor;
             }
         }
 

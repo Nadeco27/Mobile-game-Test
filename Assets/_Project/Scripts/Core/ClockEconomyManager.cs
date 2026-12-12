@@ -273,6 +273,20 @@ namespace StudioClock.Core
             return true;
         }
 
+        /// <summary>
+        /// Credits a lump sum without touching time. Used by dialogue and other authored rewards.
+        /// </summary>
+        public void AddGold(double amount)
+        {
+            if (amount <= 0.0)
+            {
+                return;
+            }
+
+            _currentGold += amount;
+            OnGoldChanged?.Invoke(_currentGold);
+        }
+
         public void RestoreState(double totalSeconds, double currentGold)
         {
             _totalSeconds = Math.Max(0.0, totalSeconds);

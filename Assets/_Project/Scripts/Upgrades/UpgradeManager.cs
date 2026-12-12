@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using StudioClock.Core;
 using StudioClock.Data;
+using StudioClock.Dialogue;
 using UnityEngine;
 
 namespace StudioClock.Upgrades
@@ -12,6 +13,7 @@ namespace StudioClock.Upgrades
     public sealed class UpgradeManager : MonoBehaviour
     {
         [SerializeField] private ClockEconomyManager _economyManager;
+        [SerializeField] private SaveSystem _saveSystem;
         [SerializeField] private List<UpgradeDefinitionSO> _definitions = new List<UpgradeDefinitionSO>();
 
         private readonly Dictionary<string, int> _levels = new Dictionary<string, int>();
@@ -34,7 +36,28 @@ namespace StudioClock.Upgrades
 
         private void Awake()
         {
+            if (_saveSystem == null)
+            {
+                _saveSystem = FindFirstObjectByType<SaveSystem>(FindObjectsInactive.Include);
+            }
+
             Recalculate();
+        }
+
+        private void OnEnable()
+        {
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnFeaturesChanged += HandleFeaturesChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_saveSystem != null)
+            {
+                _saveSystem.OnFeaturesChanged -= HandleFeaturesChanged;
+            }
         }
 
         private void Update()
@@ -66,7 +89,7 @@ namespace StudioClock.Upgrades
 
         public bool TryPurchase(UpgradeDefinitionSO definition)
         {
-            if (definition == null || _economyManager == null)
+            if (definition == null || _economyManager == null || IsUpgradeLocked(definition))
             {
                 return false;
             }
@@ -86,6 +109,48 @@ namespace StudioClock.Upgrades
             _levels[definition.UpgradeId] = level + 1;
             Recalculate();
             return true;
+        }
+
+        /// <summary>
+        /// Feature gate: event-chance levels only make sense once the calendar is unlocked.
+        /// </summary>
+        public bool IsUpgradeLocked(UpgradeDefinitionSO definition)
+        {
+            if (definition == null)
+            {
+                return false;
+            }
+
+            return definition.UpgradeType == UpgradeType.EventChance &&
+                   _saveSystem != null &&
+                   !_saveSystem.IsFeatureUnlocked(FeatureUnlock.EventsCalendar);
+        }
+
+        /// <summary>
+        /// Grants levels from an authored reward, clamped to the definition cap.
+        /// Returns how many levels actually landed.
+        /// </summary>
+        public int AddLevels(UpgradeDefinitionSO definition, int levels)
+        {
+            if (definition == null || levels <= 0)
+            {
+                return 0;
+            }
+
+            int current = GetLevel(definition);
+            int target = definition.MaxLevel > 0
+                ? Math.Min(definition.MaxLevel, current + levels)
+                : current + levels;
+
+            int added = target - current;
+            if (added <= 0)
+            {
+                return 0;
+            }
+
+            _levels[definition.UpgradeId] = target;
+            Recalculate();
+            return added;
         }
 
         /// <summary>
@@ -153,6 +218,12 @@ namespace StudioClock.Upgrades
             }
 
             Recalculate();
+        }
+
+        private void HandleFeaturesChanged()
+        {
+            // Cards re-read IsUpgradeLocked, so an unlock has to repaint them.
+            OnUpgradesChanged?.Invoke();
         }
 
         private void Recalculate()

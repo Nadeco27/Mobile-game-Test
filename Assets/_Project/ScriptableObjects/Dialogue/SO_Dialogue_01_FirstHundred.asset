@@ -14,8 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StudioClock.Dialogue.DialogueSequenceSO
   _dialogueId: cash_10k
   _triggerCash: 10000
+  _playsOnlyWhenTriggered: 0
   _lines:
   - _speaker: Elias Vane
     _text: A hundred already. Not bad for cold hands.
   - _speaker: Elias Vane
     _text: Open the workshop below. Spend it on power, not dust.
+  _rewards:
+  - _type: 2
+    _cashAmount: 0
+    _upgrade: {fileID: 0}
+    _upgradeLevels: 0
+    _feature: 0
+    _iconOverride: {fileID: 21300000, guid: efcf0206d832a57468e0a45b17cce3f3, type: 3}

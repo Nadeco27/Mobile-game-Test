@@ -84,10 +84,23 @@ namespace StudioClock.EditorTools
                 return false;
             }
 
+            bool onlyModalsAbove = true;
+            for (int index = overlay.GetSiblingIndex() + 1;
+                 index < uiRootObject.transform.childCount;
+                 index++)
+            {
+                string name = uiRootObject.transform.GetChild(index).name;
+                if (name != "StoryCompletionOverlay" && name != "DialogueRewardOverlay")
+                {
+                    onlyModalsAbove = false;
+                    break;
+                }
+            }
+
             passed &= Check(
                 report,
-                "idle overlay drawn last",
-                overlay.GetSiblingIndex() == uiRootObject.transform.childCount - 1);
+                "idle overlay sits above calendar and behind modal panels",
+                onlyModalsAbove);
 
             CanvasGroup canvasGroup = overlay.GetComponent<CanvasGroup>();
             passed &= Check(report, "canvas group exists", canvasGroup != null);

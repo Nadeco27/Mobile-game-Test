@@ -73,9 +73,11 @@ namespace StudioClock.EditorTools
         private static void ValidateSaveState()
         {
             SaveData data = new SaveData();
-            Check(data.version == 6, "SaveData version is 6");
+            Check(data.version == 7, "SaveData version is 7");
             Check(!data.storyDebtPaid && !data.storyCompleted,
                 "Fresh saves start with the story unfinished");
+            Check(data.unlockedFeatures != null && data.unlockedFeatures.Count == 0,
+                "Fresh saves start with features locked");
 
             string json = JsonUtility.ToJson(new SaveData
             {
@@ -85,7 +87,6 @@ namespace StudioClock.EditorTools
             SaveData roundTrip = JsonUtility.FromJson<SaveData>(json);
             Check(roundTrip.storyDebtPaid && roundTrip.storyCompleted,
                 "SaveData round-trips both story flags");
-
             Check(typeof(SaveSystem).GetProperty("StoryDebtPaid") != null,
                 "SaveSystem exposes StoryDebtPaid");
             Check(typeof(SaveSystem).GetProperty("StoryCompleted") != null,

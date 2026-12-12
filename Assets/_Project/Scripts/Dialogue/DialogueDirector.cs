@@ -30,6 +30,7 @@ namespace StudioClock.Dialogue
         private DialogueSequenceSO _activeSequence;
         private int _lineIndex;
         private bool _isPaused;
+        private bool _isCompletionHeld;
 
         private void OnEnable()
         {
@@ -149,6 +150,19 @@ namespace StudioClock.Dialogue
             SetProgressionPaused(false);
         }
 
+        /// <summary>
+        /// Reward UI holds the next threshold check until its panel closes, so two modals
+        /// never stack. Releasing the hold resumes the queue.
+        /// </summary>
+        public void SetCompletionHold(bool isHeld)
+        {
+            _isCompletionHeld = isHeld;
+            if (!isHeld)
+            {
+                Evaluate();
+            }
+        }
+
         private void HandleAdvanceRequested()
         {
             if (_activeSequence == null ||
@@ -169,7 +183,7 @@ namespace StudioClock.Dialogue
 
         private void Evaluate()
         {
-            if (_activeSequence != null)
+            if (_activeSequence != null || _isCompletionHeld)
             {
                 return;
             }
