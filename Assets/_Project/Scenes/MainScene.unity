@@ -9347,7 +9347,7 @@ MonoBehaviour:
   _gameCalendar: {fileID: 187523123}
   _calendarScheduler: {fileID: 645883739}
   _audioManager: {fileID: 1319883542}
-  _autoSaveIntervalSeconds: 30
+  _autoSaveIntervalSeconds: 10
   _maxOfflineHours: 8
   _saveFilePathOverride: 
 --- !u!114 &1250189755

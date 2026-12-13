@@ -13,6 +13,13 @@ namespace StudioClock.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Apply()
         {
+            // Headless play-mode checks run on EditorApplication.update ticks; capping the editor
+            // would starve their frame-driven waits. Only the phone player needs the 60 FPS cap.
+            if (Application.isEditor)
+            {
+                return;
+            }
+
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = TargetFrameRate;
         }

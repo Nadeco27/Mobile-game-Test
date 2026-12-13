@@ -65,6 +65,10 @@ namespace StudioClock.Core
         private const int CurrentVersion = 7;
         private const string DefaultFileName = "clockidle_save.json";
 
+        // Android SharedPreferences mirror. The JSON file is still the source of truth, but a
+        // killed process during a write can leave no file; the mirror keeps the run recoverable.
+        private const string MirrorKey = "clockidle_save_mirror_v7";
+
         // The first dialogue after the intro owns the calendar unlock reward.
         private const string FeatureMigrationDialogueId = "cash_10k";
 
@@ -76,7 +80,7 @@ namespace StudioClock.Core
         [SerializeField] private GameCalendar _gameCalendar;
         [SerializeField] private CalendarScheduler _calendarScheduler;
         [SerializeField] private StudioClock.Audio.AudioManager _audioManager;
-        [SerializeField] private float _autoSaveIntervalSeconds = 30f;
+        [SerializeField] private float _autoSaveIntervalSeconds = 10f;
         [SerializeField] private float _maxOfflineHours = 8f;
         [SerializeField] private string _saveFilePathOverride;
 
@@ -85,6 +89,11 @@ namespace StudioClock.Core
 
         private float _saveTimer;
         private string _savePath;
+
+        // Saves are refused until the first load settles: Android can deliver a pause before
+        // Start, and overwriting the existing file with fresh defaults would erase all progress.
+        private bool _isLoaded;
+        private bool _isLoading;
 
         private double _pendingIdleSeconds;
         private double _pendingIdleGold;
@@ -162,11 +171,24 @@ namespace StudioClock.Core
             }
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            // Some Android launchers deliver focus loss without a pause callback first.
+            if (!hasFocus)
+            {
+                SaveGame();
+            }
+        }
+
         private void OnApplicationQuit()
         {
             SaveGame();
         }
 
+        /// <summary>
+        /// Test harness hook: wiring managers also marks the save as loaded so a harness can
+        /// write a fixture without waiting for Start.
+        /// </summary>
         public void Initialize(ClockEconomyManager economyManager, UpgradeManager upgradeManager, string savePathOverride = null)
         {
             _economyManager = economyManager;
@@ -183,6 +205,8 @@ namespace StudioClock.Core
                 _saveFilePathOverride = savePathOverride;
                 _savePath = savePathOverride;
             }
+
+            _isLoaded = true;
         }
 
         /// <summary>
@@ -211,81 +235,169 @@ namespace StudioClock.Core
                 return;
             }
 
-            _saveTimer = 0f;
-            string path = SavePath;
-            if (!File.Exists(path))
+            if (_isLoading)
             {
-                Debug.Log("[SaveSystem] No save file yet, starting fresh.");
-                // No saved mix yet: push the half-volume defaults so launch is quiet.
-                ApplyAudioVolumes();
-                OnLoadCompleted?.Invoke();
                 return;
             }
 
+            _saveTimer = 0f;
+            _isLoading = true;
+
+            bool loaded = false;
+            bool needsResave = false;
+            try
+            {
+                string path = SavePath;
+                if (File.Exists(path))
+                {
+                    loaded = TryApplySaveFile(path);
+                }
+                else
+                {
+                    Debug.Log($"[SaveSystem] No save file at {path}.");
+                }
+
+                // A killed process can die between the temp write and the rename; recover it.
+                string tempPath = path + ".tmp";
+                if (!loaded && File.Exists(tempPath))
+                {
+                    loaded = TryApplySaveFile(tempPath);
+                    needsResave = loaded;
+                    if (loaded)
+                    {
+                        Debug.Log("[SaveSystem] Recovered an interrupted save write.");
+                    }
+                }
+
+                if (!loaded)
+                {
+                    loaded = TryApplyMirror();
+                }
+
+                if (!loaded)
+                {
+                    Debug.Log("[SaveSystem] Starting fresh; no readable save or mirror.");
+                    // No saved mix yet: push the half-volume defaults so launch is quiet.
+                    ApplyAudioVolumes();
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SaveSystem] Failed to load save: {exception}");
+                ApplyAudioVolumes();
+            }
+            finally
+            {
+                _isLoading = false;
+                _isLoaded = true;
+            }
+
+            if (needsResave)
+            {
+                SaveGame();
+            }
+
+            OnLoadCompleted?.Invoke();
+        }
+
+        private bool TryApplySaveFile(string path)
+        {
             try
             {
                 string json = File.ReadAllText(path);
                 SaveData data = JsonUtility.FromJson<SaveData>(json);
                 if (data == null)
                 {
-                    Debug.LogWarning("[SaveSystem] Save file is empty or unreadable; ignoring it.");
-                    ApplyAudioVolumes();
-                    OnLoadCompleted?.Invoke();
-                    return;
+                    Debug.LogWarning($"[SaveSystem] Save at {path} parsed empty.");
+                    return false;
                 }
 
-                // Seen ids must land before RestoreState: restoring gold fires the director's
-                // threshold check, which would otherwise replay an already-finished opening.
-                RestoreSeenDialogues(data.seenDialogues);
-                RestoreFeatureUnlocks(data.unlockedFeatures, data.version, data.seenDialogues);
-                RestoreCalendar(data.startDateLocal);
-                _economyManager.RestoreState(data.totalSeconds, data.currentGold);
-                _upgradeManager.RestoreLevels(data.upgrades);
-                RestoreAudioVolumes(
-                    data.version,
-                    data.masterVolume,
-                    data.musicVolume,
-                    data.sfxVolume,
-                    data.voiceVolume);
-                RestoreStoryState(data.version, data.storyDebtPaid, data.storyCompleted);
-                RestorePendingReward(
-                    data.pendingIdleSeconds,
-                    data.pendingIdleGold,
-                    data.pendingAwaySeconds);
-
-                double offlineCapHours = CalculateOfflineCapHours(
-                    _maxOfflineHours,
-                    _upgradeManager.OfflineCapHoursBonus,
-                    _economyManager.EventModifiers);
-                double awaySeconds = CalculateOfflineAwaySeconds(
-                    data.lastSavedTimestampUtc,
-                    DateTime.UtcNow,
-                    offlineCapHours);
-                double offlineSeconds = awaySeconds * _upgradeManager.AutoSecondsPerSecond;
-
-                if (offlineSeconds > 0.0)
-                {
-                    ParkPendingIdleReward(offlineSeconds, awaySeconds);
-                }
-
-                // The jump is loaded time, not live speed; keep the forecast tier honest.
-                _gameCalendar?.ResetSpeedSampling();
-
-                // Restore the schedule only after the reward is priced: event modifiers must never
-                // amplify time that was already earned. Rolls then replay on the reached day.
-                _calendarScheduler?.RestoreState(data.scheduledEvents, data.lastEventRollTimestampUtc);
-                _calendarScheduler?.CatchUpOffline(DateTime.UtcNow);
-
-                Debug.Log(
-                    $"[SaveSystem] Loaded save. Pending idle: {_pendingIdleSeconds:0.##}s " +
-                    $"({_pendingIdleGold:0.##} cash), away {_pendingAwaySeconds:0.##}s.");
+                ApplySaveData(data, path);
+                return true;
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[SaveSystem] Failed to load save: {exception.Message}");
+                Debug.LogWarning($"[SaveSystem] Could not read save at {path}: {exception}");
+                return false;
+            }
+        }
+
+        private bool TryApplyMirror()
+        {
+            string json = PlayerPrefs.GetString(MirrorKey, string.Empty);
+            if (string.IsNullOrEmpty(json))
+            {
+                return false;
             }
 
-            OnLoadCompleted?.Invoke();
+            try
+            {
+                SaveData data = JsonUtility.FromJson<SaveData>(json);
+                if (data == null)
+                {
+                    return false;
+                }
+
+                ApplySaveData(data, "PlayerPrefs mirror");
+                Debug.Log("[SaveSystem] Loaded the PlayerPrefs mirror.");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SaveSystem] Mirror load failed: {exception}");
+                return false;
+            }
+        }
+
+        private void ApplySaveData(SaveData data, string source)
+        {
+            // Seen ids must land before RestoreState: restoring gold fires the director's
+            // threshold check, which would otherwise replay an already-finished opening.
+            RestoreSeenDialogues(data.seenDialogues);
+            RestoreFeatureUnlocks(data.unlockedFeatures, data.version, data.seenDialogues);
+            RestoreCalendar(data.startDateLocal);
+            _economyManager.RestoreState(data.totalSeconds, data.currentGold);
+            _upgradeManager.RestoreLevels(data.upgrades);
+            RestoreAudioVolumes(
+                data.version,
+                data.masterVolume,
+                data.musicVolume,
+                data.sfxVolume,
+                data.voiceVolume);
+            RestoreStoryState(data.version, data.storyDebtPaid, data.storyCompleted);
+            RestorePendingReward(
+                data.pendingIdleSeconds,
+                data.pendingIdleGold,
+                data.pendingAwaySeconds);
+
+            double offlineCapHours = CalculateOfflineCapHours(
+                _maxOfflineHours,
+                _upgradeManager.OfflineCapHoursBonus,
+                _economyManager.EventModifiers);
+            double awaySeconds = CalculateOfflineAwaySeconds(
+                data.lastSavedTimestampUtc,
+                DateTime.UtcNow,
+                offlineCapHours);
+            double offlineSeconds = awaySeconds * _upgradeManager.AutoSecondsPerSecond;
+
+            if (offlineSeconds > 0.0)
+            {
+                ParkPendingIdleReward(offlineSeconds, awaySeconds);
+            }
+
+            // The jump is loaded time, not live speed; keep the forecast tier honest.
+            _gameCalendar?.ResetSpeedSampling();
+
+            // Restore the schedule only after the reward is priced: event modifiers must never
+            // amplify time that was already earned. Rolls then replay on the reached day.
+            _calendarScheduler?.RestoreState(data.scheduledEvents, data.lastEventRollTimestampUtc);
+            _calendarScheduler?.CatchUpOffline(DateTime.UtcNow);
+
+            Debug.Log(
+                $"[SaveSystem] Loaded {source}. Gold: {_economyManager.CurrentGold:0.##}, " +
+                $"time: {_economyManager.TotalSeconds:0.##}s, pending idle: " +
+                $"{_pendingIdleSeconds:0.##}s ({_pendingIdleGold:0.##} cash), " +
+                $"away {_pendingAwaySeconds:0.##}s.");
         }
 
         /// <summary>
@@ -389,6 +501,9 @@ namespace StudioClock.Core
                 Debug.LogWarning($"[SaveSystem] Failed to wipe save: {exception.Message}");
             }
 
+            PlayerPrefs.DeleteKey(MirrorKey);
+            PlayerPrefs.Save();
+
             ClearSeenDialogues();
             _unlockedFeatures.Clear();
             OnFeaturesChanged?.Invoke();
@@ -407,6 +522,12 @@ namespace StudioClock.Core
 
         public void SaveGame()
         {
+            if (!_isLoaded || _isLoading)
+            {
+                // Start may not have restored the file yet; never overwrite it with fresh state.
+                return;
+            }
+
             if (_economyManager == null || _upgradeManager == null)
             {
                 return;
@@ -441,6 +562,7 @@ namespace StudioClock.Core
                     unlockedFeatures = new List<string>(_unlockedFeatures)
                 };
 
+                string json = JsonUtility.ToJson(data, true);
                 string path = SavePath;
                 string directory = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
@@ -448,20 +570,22 @@ namespace StudioClock.Core
                     Directory.CreateDirectory(directory);
                 }
 
+                // Write the temp copy first, then overwrite the save. If the process dies mid-copy,
+                // the temp file still holds a complete payload and load recovers it.
                 string tempPath = path + ".tmp";
-                File.WriteAllText(tempPath, JsonUtility.ToJson(data, true));
+                File.WriteAllText(tempPath, json);
+                File.Copy(tempPath, path, true);
+                File.Delete(tempPath);
 
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
+                // Android mirror: SharedPreferences survives a kill between file writes.
+                PlayerPrefs.SetString(MirrorKey, json);
+                PlayerPrefs.Save();
 
-                File.Move(tempPath, path);
                 _saveTimer = 0f;
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[SaveSystem] Failed to write save: {exception.Message}");
+                Debug.LogWarning($"[SaveSystem] Failed to write save: {exception}");
             }
         }
 
