@@ -17,6 +17,8 @@ namespace StudioClock.Clock
         [SerializeField] private float _punchDuration = 0.15f;
         [SerializeField] private int _punchVibrato = 8;
         [SerializeField] private float _punchElasticity = 0.5f;
+        [Tooltip("Clock hit pitch multiplier when the tap rolls a critical.")]
+        [SerializeField] private float _criticalHitPitch = 1.4f;
 
         private Vector3 _baseScale = Vector3.one;
         private Transform _capturedTarget;
@@ -58,7 +60,10 @@ namespace StudioClock.Clock
             }
 
             _economyManager.RegisterClockClick();
-            AudioManager.Play("clock_hit");
+
+            // Critical taps ring higher so the ear confirms the bigger payout.
+            float hitPitch = _economyManager.LastTapWasCritical ? _criticalHitPitch : 1f;
+            AudioManager.Play("clock_hit", 1f, hitPitch);
 
             if (_punchTarget == null)
             {

@@ -195,7 +195,7 @@ namespace StudioClock.EditorTools
             Check(targetRect != null && Mathf.Approximately(targetRect.anchorMin.y, 0f),
                 "Debt label sits below the bar bottom");
 
-            Transform payButtonTransform = trackerTransform.Find("Content/PayDebtButton");
+            Transform payButtonTransform = hud.Find("PayDebtButton");
             Check(payButtonTransform != null, "Pay Debt button exists");
             if (payButtonTransform != null)
             {
@@ -204,9 +204,13 @@ namespace StudioClock.EditorTools
                 Check(!payButtonTransform.gameObject.activeSelf,
                     "Pay Debt button starts hidden");
                 RectTransform payButtonRect = payButtonTransform as RectTransform;
-                Check(payButtonRect != null && targetRect != null &&
-                      payButtonRect.anchoredPosition.y < targetRect.anchoredPosition.y,
-                    "Pay Debt button sits below the debt label");
+                RectTransform bannerRect = hud.Find("ActiveEventBanner") as RectTransform;
+                Check(payButtonRect != null && bannerRect != null &&
+                      payButtonRect.anchoredPosition.y < bannerRect.anchoredPosition.y,
+                    "Pay Debt button sits below the event banner");
+                Check(payButtonRect != null && payButtonRect.sizeDelta.x >= 480f &&
+                      payButtonRect.sizeDelta.y >= 96f,
+                    "Pay Debt button is a wide call to action");
                 TMP_Text label = payButtonTransform.Find("Label")?.GetComponent<TMP_Text>();
                 Check(label != null && label.text == "Pay Debt",
                     "Debt button label reads Pay Debt");

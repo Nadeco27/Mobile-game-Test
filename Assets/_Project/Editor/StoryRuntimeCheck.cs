@@ -146,6 +146,10 @@ namespace StudioClock.EditorTools
                     FinishOutro(tracker);
                     break;
 
+                case 30:
+                    VerifyCompletionPanel();
+                    break;
+
                 case 4:
                     CloseCompletionPanel();
                     break;
@@ -258,12 +262,10 @@ namespace StudioClock.EditorTools
 
         private static void FinishOutro(StoryDebtTracker tracker)
         {
-            SaveSystem save = UnityEngine.Object.FindFirstObjectByType<SaveSystem>();
             DialogueDirector director = UnityEngine.Object.FindFirstObjectByType<DialogueDirector>();
-            ClockEconomyManager economy = UnityEngine.Object.FindFirstObjectByType<ClockEconomyManager>();
-            UpgradeManager upgrades = UnityEngine.Object.FindFirstObjectByType<UpgradeManager>();
-            StoryCompletionPanel panel = UnityEngine.Object.FindFirstObjectByType<StoryCompletionPanel>(
-                FindObjectsInactive.Include);
+            DialogueRewardPanel rewardPanel =
+                UnityEngine.Object.FindFirstObjectByType<DialogueRewardPanel>(
+                    FindObjectsInactive.Include);
 
             for (int index = 0; index < 24 && director.IsPlaying; index++)
             {
@@ -271,6 +273,26 @@ namespace StudioClock.EditorTools
             }
 
             Compare("Outro finished.", director.IsPlaying, false);
+
+            // The debt-paid set now celebrates its cash reward before the completion panel opens.
+            if (rewardPanel != null && rewardPanel.IsOpen)
+            {
+                rewardPanel.Close();
+                Pass("Outro reward claimed.");
+            }
+
+            SessionState.SetInt(StepKey, 30);
+            SessionState.SetInt(WaitKey, 3);
+        }
+
+        private static void VerifyCompletionPanel()
+        {
+            SaveSystem save = UnityEngine.Object.FindFirstObjectByType<SaveSystem>();
+            ClockEconomyManager economy = UnityEngine.Object.FindFirstObjectByType<ClockEconomyManager>();
+            UpgradeManager upgrades = UnityEngine.Object.FindFirstObjectByType<UpgradeManager>();
+            StoryCompletionPanel panel = UnityEngine.Object.FindFirstObjectByType<StoryCompletionPanel>(
+                FindObjectsInactive.Include);
+
             Compare("Completion panel opened.",
                 panel != null && panel.IsOpen, true);
             Compare("Story not completed before Continue.",

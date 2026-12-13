@@ -152,7 +152,7 @@ namespace StudioClock.UI
             _isOpen = true;
             _isConfirmingQuit = false;
             _quitConfirm?.SetActive(false);
-            _settingsContent?.SetActive(true);
+            SetSettingsContentVisible(true);
             CapturePauseState();
             SetProgressionPaused(true);
             SyncSlidersFromSave();
@@ -218,7 +218,7 @@ namespace StudioClock.UI
             }
 
             _isConfirmingQuit = true;
-            _settingsContent?.SetActive(false);
+            SetSettingsContentVisible(false);
             _quitConfirm?.SetActive(true);
         }
 
@@ -231,7 +231,21 @@ namespace StudioClock.UI
 
             _isConfirmingQuit = false;
             _quitConfirm?.SetActive(false);
-            _settingsContent?.SetActive(true);
+            SetSettingsContentVisible(true);
+        }
+
+        /// <summary>
+        /// Hides the whole sheet (border + body) while the quit confirmation owns the overlay,
+        /// otherwise the gold border hangs behind the confirm card at full panel size.
+        /// </summary>
+        private void SetSettingsContentVisible(bool visible)
+        {
+            _settingsContent?.SetActive(visible);
+
+            if (_panelRect != null && _panelRect.gameObject != _settingsContent)
+            {
+                _panelRect.gameObject.SetActive(visible);
+            }
         }
 
         private void ConfirmQuit()

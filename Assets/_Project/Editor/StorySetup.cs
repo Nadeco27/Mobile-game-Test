@@ -289,18 +289,27 @@ namespace StudioClock.EditorTools
             targetText.fontStyle = FontStyles.Bold;
             targetText.textWrappingMode = TextWrappingModes.NoWrap;
 
+            // The call to action sits under the active-event banner, centred and wide, so it reads
+            // as the next objective instead of a narrow strip on the gauge.
+            RectTransform banner = hud.Find("ActiveEventBanner") as RectTransform;
+            float bannerY = banner != null ? banner.anchoredPosition.y : 690f;
+
             GameObject buttonObject = new GameObject(
                 "PayDebtButton",
                 typeof(RectTransform),
                 typeof(Image),
                 typeof(Button));
-            buttonObject.transform.SetParent(content.transform, false);
+            buttonObject.transform.SetParent(hud, false);
             RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
-            buttonRect.anchorMin = new Vector2(0f, 0f);
-            buttonRect.anchorMax = new Vector2(1f, 0f);
+            buttonRect.anchorMin = new Vector2(0.5f, 0f);
+            buttonRect.anchorMax = new Vector2(0.5f, 0f);
             buttonRect.pivot = new Vector2(0.5f, 1f);
-            buttonRect.anchoredPosition = new Vector2(0f, -56f);
-            buttonRect.sizeDelta = new Vector2(0f, 72f);
+            buttonRect.anchoredPosition = new Vector2(0f, bannerY - 16f);
+            buttonRect.sizeDelta = new Vector2(520f, 104f);
+
+            // Right after the banner in draw order; the debt gauge stays the top HUD element.
+            int siblingIndex = banner != null ? banner.GetSiblingIndex() + 1 : hud.childCount;
+            buttonObject.transform.SetSiblingIndex(Mathf.Min(siblingIndex, hud.childCount - 1));
 
             Image buttonImage = buttonObject.GetComponent<Image>();
             buttonImage.color = GoldColor;
@@ -313,7 +322,7 @@ namespace StudioClock.EditorTools
                 "Label",
                 font,
                 "Pay Debt",
-                28f,
+                36f,
                 DarkTextColor,
                 TextAlignmentOptions.Center,
                 Vector2.zero,

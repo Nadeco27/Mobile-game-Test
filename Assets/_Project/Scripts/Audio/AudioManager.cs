@@ -201,7 +201,7 @@ namespace StudioClock.Audio
         }
 
         /// <summary>One-line play from any script. Returns false when the id is unknown.</summary>
-        public static bool Play(string id, float volumeScale = 1f)
+        public static bool Play(string id, float volumeScale = 1f, float pitchScale = 1f)
         {
             AudioManager manager = _instance;
             if (manager == null)
@@ -210,10 +210,10 @@ namespace StudioClock.Audio
                     FindObjectsInactive.Include);
             }
 
-            return manager != null && manager.PlaySound(id, volumeScale);
+            return manager != null && manager.PlaySound(id, volumeScale, pitchScale);
         }
 
-        public bool PlaySound(string id, float volumeScale = 1f)
+        public bool PlaySound(string id, float volumeScale = 1f, float pitchScale = 1f)
         {
             if (string.IsNullOrEmpty(id) || !_lookup.TryGetValue(id, out SoundEntry entry) || entry == null)
             {
@@ -244,7 +244,10 @@ namespace StudioClock.Audio
                 entry.Channel == SoundChannel.VoiceOver ? _voiceGroup : _sfxGroup;
             source.clip = clip;
             source.loop = entry.Loop;
-            source.pitch = entry.ResolvePitch();
+            source.pitch = Mathf.Clamp(
+                entry.ResolvePitch() * Mathf.Clamp(pitchScale, 0.1f, 3f),
+                0.1f,
+                3f);
             source.volume = ResolveVolume(entry, volumeScale);
             source.Play();
             return true;

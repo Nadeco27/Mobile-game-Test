@@ -35,6 +35,8 @@ namespace StudioClock.UI
 
         private Tween _fillTween;
         private bool _isPaying;
+        private bool _completionPending;
+        private DialogueRewardPanel _rewardPanel;
 
         private void Awake()
         {
@@ -87,6 +89,24 @@ namespace StudioClock.UI
         private void OnDestroy()
         {
             _fillTween?.Kill();
+        }
+
+        private void Update()
+        {
+            if (!_completionPending)
+            {
+                return;
+            }
+
+            // The outro's reward celebration owns the screen first; it would otherwise stack
+            // under the completion panel and hand back a stale pause state when it closes.
+            if (_rewardPanel != null && _rewardPanel.IsOpen)
+            {
+                return;
+            }
+
+            _completionPending = false;
+            _completionPanel?.Show();
         }
 
         private void HandleGoldChanged(double currentGold)
@@ -177,7 +197,7 @@ namespace StudioClock.UI
             }
 
             // No outro authored or the director refused to start: never leave the player stuck.
-            _completionPanel?.Show();
+            RequestCompletion();
         }
 
         private void HandleSequenceCompleted(DialogueSequenceSO sequence)
@@ -187,7 +207,22 @@ namespace StudioClock.UI
                 return;
             }
 
-            _completionPanel?.Show();
+            RequestCompletion();
+        }
+
+        /// <summary>
+        /// Defers until the next frame because the reward panel for this same sequence opens
+        /// during the completion event, after this handler may have already fired.
+        /// </summary>
+        private void RequestCompletion()
+        {
+            if (_rewardPanel == null)
+            {
+                _rewardPanel = FindFirstObjectByType<DialogueRewardPanel>(
+                    FindObjectsInactive.Include);
+            }
+
+            _completionPending = true;
         }
 
         private void SetFill(float progress, bool animate)
